@@ -6,6 +6,8 @@ const Sound = (() => {
   const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   const SR = 44100;
   let ac = null, master = null, vol = 0.6, nodes = [], timers = [], playing = null, fbAudio = null, lastError = '';
+  let songEl = null, songMeta = null, songListeners = new Set();
+  const emitSong = () => songListeners.forEach(fn => { try { fn(); } catch {} });
   const noiseBufs = {};
 
   function ctx() {
@@ -139,11 +141,74 @@ const Sound = (() => {
     }
     return made;
   }
+  function stopSong() {
+    if (songEl) {
+      songEl.onended = songEl.ontimeupdate = songEl.onerror = null;
+      songEl.pause();
+      songEl.src = '';
+      songEl = null;
+    }
+    songMeta = null;
+  }
   function stopNoise() {
     timers.forEach(clearInterval); timers = [];
     nodes.forEach(n => { try { n.stop(); } catch {} }); nodes = [];
     if (fbAudio) { fbAudio.pause(); fbAudio = null; }
+    stopSong();
     playing = null;
+    emitSong();
+  }
+  function playSong(meta, onEnd) {
+    if (!meta || !meta.previewUrl) return false;
+    // 같은 곡을 다시 누르면 일시정지/재개 토글
+    if (songEl && songMeta && songMeta.id === meta.id) {
+      if (songEl.paused) { songEl.play().catch(e => { lastError = String(e); }); }
+      else { songEl.pause(); }
+      emitSong();
+      return true;
+    }
+    stopNoise();
+    playing = 'song:' + meta.id;
+    songMeta = meta;
+    const el = new Audio(meta.previewUrl);
+    el.volume = vol;
+    el.preload = 'auto';
+    el.ontimeupdate = () => emitSong();
+    el.onplay = () => emitSong();
+    el.onpause = () => emitSong();
+    el.onended = () => {
+      if (songEl !== el) return;
+      if (onEnd) onEnd();
+      else { stopNoise(); }
+    };
+    el.onerror = () => {
+      if (songEl !== el) return;
+      lastError = 'audio_error';
+      stopNoise();
+    };
+    songEl = el;
+    el.play().catch(e => { lastError = String(e); emitSong(); });
+    emitSong();
+    return true;
+  }
+  function seekSong(ratio) {
+    if (songEl && songEl.duration && isFinite(songEl.duration)) {
+      songEl.currentTime = Math.max(0, Math.min(1, ratio)) * songEl.duration;
+      emitSong();
+    }
+  }
+  function songState() {
+    if (!songEl || !songMeta) return null;
+    return {
+      meta: songMeta,
+      paused: songEl.paused,
+      cur: songEl.currentTime || 0,
+      dur: isFinite(songEl.duration) ? songEl.duration : 30,
+    };
+  }
+  function onSongChange(fn) {
+    songListeners.add(fn);
+    return () => songListeners.delete(fn);
   }
   function noise(kind) {
     stopNoise();
@@ -207,11 +272,11 @@ const Sound = (() => {
   }
 
   return {
-    KINDS, noise, stopNoise, track, tone, sfx, status,
+    KINDS, noise, stopNoise, playSong, seekSong, songState, onSongChange, track, tone, sfx, status,
     tear: () => play('tear'),            // 메모 찢기는 효과음 설정과 관계없이 난다
     test: () => play('coin'),
     get sfxOn() { return sfxOn; }, setSfx(v) { sfxOn = v; try { localStorage.setItem('yd.sfx', v ? 'on' : 'off'); } catch {} },
-    setVolume(v) { vol = v; if (master) master.gain.value = v; if (fbAudio) fbAudio.volume = v; },
+    setVolume(v) { vol = v; if (master) master.gain.value = v; if (fbAudio) fbAudio.volume = v; if (songEl) songEl.volume = v; },
     get playing() { return playing; }, get volume() { return vol; }, get lastError() { return lastError; },
   };
 })();

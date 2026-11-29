@@ -46,12 +46,15 @@ function loadWeather() {
   return wxPending;
 }
 
-/* ---------- 음악 (8비트, 직접 만든 짧은 곡) ---------- */
-const TRACKS = [
-  { name: '정상의 아침', bpm: 132, notes: 'E5 G5 C6 B5 G5 E5 F5:2 A5 G5 F5 E5 D5:2 - E5 G5 C6 D6 C6 B5 A5:2 G5 E5 F5 D5 C5:3 -' },
-  { name: '베이스캠프', bpm: 96, notes: 'A4:2 C5 E5 D5:2 C5 B4 A4:2 E4 A4 B4:3 - C5:2 E5 A5 G5:2 E5 D5 C5 B4 A4:3 -' },
-  { name: '8비트 산책', bpm: 150, notes: 'C5 C5 G5 G5 A5 A5 G5:2 F5 F5 E5 E5 D5 G4 C5:2 E5 G5 E5 G5 A5 G5 E5 D5 C5 D5 E5 C5:3 -' },
-];
+/* ---------- 추천곡 플레이리스트 메모리 캐시 ---------- */
+let songListCache = null, songFetching = false;
+function ytLink(title, artist) {
+  return 'https://www.youtube.com/results?search_query=' + encodeURIComponent([title, artist].filter(Boolean).join(' '));
+}
+function fmtSec(s) {
+  const n = Math.max(0, Math.floor(s || 0));
+  return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
+}
 
 
 const APPS = {
@@ -362,66 +365,257 @@ const APPS = {
   },
 
   music: {
-    name: '음악', desc: '백색소음 · 8비트 · 추천곡', color: '#ff2d55', fg: '#fff',
+    name: '음악', desc: '추천곡 · 휴식 소리', color: '#ff2d55', fg: '#fff',
     svg: ICONS.music,
     render(b) {
-      // 탭: 휴식 소리 / 8비트 / 추천하기. 무엇이 재생 중인지는 어느 탭에서든 맨 위에서 보인다
-      let tab = this.tab || 'noise';
-      const nowName = () => {
-        const p = Sound.playing;
-        if (!p) return null;
-        if (p.startsWith('track:')) return TRACKS[Number(p.slice(6))].name;
-        return Sound.KINDS[p].name;
+      if (this._unsub) { this._unsub(); this._unsub = null; }
+      // 탭: 추천곡(기본) / 휴식 소리 (8비트 탭 제거)
+      let tab = this.tab === 'noise' ? 'noise' : 'songs';
+      let showForm = false;
+      let picked = null;       // 자동완성에서 고른 트랙 { title, artist, artwork, previewUrl }
+      let searchTimer = null;
+
+      const loadLocal = () => {
+        try { return JSON.parse(store.get('yd.songsCache') || store.get('yd.songsSent') || '[]'); }
+        catch { return []; }
       };
-      const songs = () => { try { return JSON.parse(store.get('yd.songsSent') || '[]'); } catch { return []; } };
+      let list = songListCache || loadLocal();
+
+      const playable = () => list.filter(s => s && s.previewUrl);
+      const playAt = (song) => {
+        if (!song) return;
+        if (!song.previewUrl) {
+          toast('미리듣기가 없는 곡이라 YouTube로 열어요');
+          window.open(ytLink(song.title, song.artist), '_blank', 'noopener');
+          return;
+        }
+        Sound.playSong(song, () => {
+          const pl = playable();
+          if (!pl.length) { Sound.stopNoise(); return; }
+          const idx = pl.findIndex(x => x.id === song.id);
+          playAt(pl[(idx + 1) % pl.length]);
+        });
+      };
+      const stepSong = (dir) => {
+        const pl = playable();
+        if (!pl.length) return;
+        const st = Sound.songState();
+        const curIdx = st ? pl.findIndex(x => x.id === st.meta.id) : -1;
+        const nextIdx = curIdx < 0 ? 0 : (curIdx + dir + pl.length) % pl.length;
+        playAt(pl[nextIdx]);
+      };
+
+      const fetchSongs = (force) => {
+        if (songFetching && !force) return;
+        songFetching = true;
+        fetch('/api/guestbook?kind=songs', { cache: 'no-store' })
+          .then(r => r.ok ? r.json() : Promise.reject())
+          .then(j => {
+            if (!Array.isArray(j.songs)) return;
+            list = songListCache = j.songs;
+            store.set('yd.songsCache', JSON.stringify(list.slice(0, 40)));
+            if (currentApp === 'music') draw();
+          })
+          .catch(() => {})
+          .finally(() => { songFetching = false; });
+      };
+
+      const updateNowBar = () => {
+        const host = $('mNowHost');
+        if (!host) return;
+        const st = Sound.songState();
+        const p = Sound.playing;
+        if (st) {
+          const pct = st.dur ? Math.min(100, (st.cur / st.dur) * 100) : 0;
+          const m = st.meta;
+          host.innerHTML = `<div class="now-card">
+            <div class="now-top">
+              ${m.artwork ? `<img class="now-art" src="${esc(m.artwork)}" alt="">` : '<div class="now-art ph">♪</div>'}
+              <div class="now-info">
+                <div class="now-title">${!st.paused ? '<span class="eq"><i></i><i></i><i></i></span>' : ''}<b>${esc(m.title)}</b></div>
+                <span class="muted-w">${esc(m.artist || '추천곡')}</span>
+              </div>
+              <div class="now-ctrls">
+                <button id="mPrev" title="이전 곡">⏮</button>
+                <button id="mToggle" class="main-ctl" title="재생/일시정지">${st.paused ? '▶' : '⏸'}</button>
+                <button id="mNext" title="다음 곡">⏭</button>
+              </div>
+            </div>
+            <div class="seek-row">
+              <span>${fmtSec(st.cur)}</span>
+              <button type="button" class="seek-bar" id="mSeek" aria-label="재생 위치 이동"><i style="width:${pct.toFixed(1)}%"></i></button>
+              <span>${fmtSec(st.dur)}</span>
+            </div>
+          </div>`;
+          $('mPrev').onclick = () => stepSong(-1);
+          $('mToggle').onclick = () => Sound.playSong(m);
+          $('mNext').onclick = () => stepSong(1);
+          $('mSeek').onclick = (e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            Sound.seekSong((e.clientX - r.left) / r.width);
+          };
+        } else if (p && Sound.KINDS[p]) {
+          host.innerHTML = `<div class="now"><span class="eq"><i></i><i></i><i></i></span><span>${Sound.KINDS[p].name}</span><button id="mStop">■ 정지</button></div>`;
+          $('mStop').onclick = () => { Sound.stopNoise(); draw(); };
+        } else {
+          const first = playable()[0];
+          host.innerHTML = `<div class="now">
+            <span class="muted-w">${first ? '추천곡 바로 듣기 준비됨' : '재생 중인 소리 없음'}</span>
+            ${first ? '<button id="mQuickPlay">▶ 첫 곡 재생</button>' : ''}
+          </div>`;
+          if ($('mQuickPlay')) $('mQuickPlay').onclick = () => playAt(first);
+        }
+        // 리스트 카드 활성 표시만 가볍게 동기화 (입력창 포커스 유지)
+        const activeId = st ? st.meta.id : null;
+        b.querySelectorAll('.song-card').forEach(el => {
+          const on = el.dataset.sid === activeId;
+          el.classList.toggle('playing', on);
+          el.classList.toggle('paused', on && st && st.paused);
+        });
+      };
+
       const draw = () => {
-        const now = nowName();
-        b.innerHTML = `<div class="now">${now ? `<span class="eq"><i></i><i></i><i></i></span><span>${now}</span><button id="mStop">■ 정지</button>` : '<span class="muted-w">재생 중인 소리 없음</span>'}</div>
+        b.innerHTML = `<div id="mNowHost"></div>
           <label class="vol"><span>음량</span><input type="range" id="mVol" min="0" max="1" step="0.05" value="${Sound.volume}"></label>
-          <div class="seg big tabs" id="mTabs"><button data-t="noise">휴식 소리</button><button data-t="bit">8비트</button><button data-t="rec">추천하기</button></div>
+          <div class="seg big tabs" id="mTabs"><button data-t="songs">추천곡 (${list.length})</button><button data-t="noise">휴식 소리</button></div>
           <div id="mBody"></div>`;
-        b.querySelectorAll('#mTabs button').forEach(x => { x.classList.toggle('on', x.dataset.t === tab); x.onclick = () => { tab = APPS.music.tab = x.dataset.t; draw(); }; });
-        if ($('mStop')) $('mStop').onclick = () => { Sound.stopNoise(); draw(); };
+        b.querySelectorAll('#mTabs button').forEach(x => {
+          x.classList.toggle('on', x.dataset.t === tab);
+          x.onclick = () => { tab = APPS.music.tab = x.dataset.t; draw(); };
+        });
         $('mVol').oninput = (e) => Sound.setVolume(Number(e.target.value));
         const body = $('mBody');
+
         if (tab === 'noise') {
           body.innerHTML = `<p class="hint">공부하거나 잠들 때 틀어 두세요. 한 번 더 누르면 멈춰요.</p>
             <div class="noise-grid">${Object.entries(Sound.KINDS).map(([k, v]) => `<button class="noise${Sound.playing === k ? ' on' : ''}" data-n="${k}"><b>${v.name}</b><span>${v.desc}</span></button>`).join('')}</div>`;
-          body.querySelectorAll('.noise').forEach(btn => { btn.onclick = () => { if (Sound.playing === btn.dataset.n) Sound.stopNoise(); else Sound.noise(btn.dataset.n); draw(); }; });
-        } else if (tab === 'bit') {
-          body.innerHTML = `<p class="hint">직접 만든 짧은 8비트 곡이에요. 반복 재생돼요.</p>
-            ${TRACKS.map((t, i) => `<div class="row"><div><b>${t.name}</b></div><button data-i="${i}">${Sound.playing === 'track:' + i ? '■ 정지' : '▶ 재생'}</button></div>`).join('')}`;
-          body.querySelectorAll('[data-i]').forEach(btn => { btn.onclick = () => { const k = 'track:' + btn.dataset.i, t = TRACKS[btn.dataset.i]; if (Sound.playing === k) Sound.stopNoise(); else Sound.track(k, t.notes, t.bpm); draw(); }; });
+          body.querySelectorAll('.noise').forEach(btn => {
+            btn.onclick = () => { if (Sound.playing === btn.dataset.n) Sound.stopNoise(); else Sound.noise(btn.dataset.n); draw(); };
+          });
         } else {
-          const mine = songs();
-          body.innerHTML = `<div class="rec-hero"><b>좋아하는 노래를 알려 주세요</b><p>들어 보고 마음에 들면 이 폰 플레이리스트에 추가할게요.</p></div>
-            <label class="field">노래 제목<input id="rTitle" maxlength="60" placeholder="예: 밤양갱"></label>
-            <label class="field">가수<input id="rArtist" maxlength="40" placeholder="예: 비비"></label>
-            <label class="field">한마디 (선택)<input id="rNote" maxlength="100" placeholder="이 노래를 추천하는 이유"></label>
-            <input id="rTrap" class="trap" tabindex="-1" autocomplete="off" aria-hidden="true">
-            <p class="err" id="rErr"></p>
-            <button class="btn" id="rSend">추천 보내기</button>
-            ${mine.length ? `<p class="section">내가 추천한 노래</p>${mine.map(m => `<div class="row"><div><b>${esc(m.title)}</b><br><span class="muted">${esc(m.artist)}</span></div><span class="muted">${new Date(m.at).toLocaleDateString('ko-KR')}</span></div>`).join('')}` : ''}`;
-          $('rSend').onclick = async () => {
-            const title = $('rTitle').value.trim(), artist = $('rArtist').value.trim(), note = $('rNote').value.trim();
-            if (!title) { $('rErr').textContent = '노래 제목을 적어 주세요.'; $('rTitle').focus(); return; }
-            $('rSend').disabled = true; $('rSend').textContent = '보내는 중…';
-            try {
-              // 방명록과 같은 서버(functions/api/guestbook.js)에 '추천곡'으로 보낸다
-              const r = await fetch('/api/guestbook', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'song', title, artist, message: note, website: $('rTrap').value }) });
-              if (r.status === 429) throw Object.assign(new Error('slow'), { code: 'slow' });
-              if (!r.ok) throw new Error('server');
-              const l = songs(); l.unshift({ title, artist, at: Date.now() }); store.set('yd.songsSent', JSON.stringify(l.slice(0, 20)));
-              toast('추천 고마워요! 꼭 들어 볼게요'); draw();
-            } catch (e) {
-              $('rSend').disabled = false; $('rSend').textContent = '추천 보내기';
-              $('rErr').innerHTML = e.code === 'slow' ? '조금 뒤에 다시 보내 주세요. (1분에 한 번)' : '지금은 서버에 연결할 수 없어요. <button class="link" id="rMail">메일로 보내기</button>';
-              if ($('rMail')) $('rMail').onclick = () => openApp('mail');
-            }
-          };
+          const openForm = showForm || list.length === 0;
+          const st = Sound.songState();
+          const activeId = st ? st.meta.id : null;
+          body.innerHTML = `
+            <div class="rec-toggle-row">
+              <p class="hint" style="margin:0 !important">탭 한 번으로 30초 바로 듣기 · 추천하면 자동 등록돼요</p>
+              <button class="rec-add-btn" id="mAddBtn">${openForm ? '닫기' : '+ 곡 추천'}</button>
+            </div>
+            ${openForm ? `<div class="rec-panel">
+              <label class="field">노래 제목 (입력하면 자동 검색돼요)
+                <input id="rTitle" maxlength="60" placeholder="예: 밤양갱, 에잇, Supernova" autocomplete="off">
+              </label>
+              <div class="sug-list hidden" id="rSug"></div>
+              <label class="field">가수<input id="rArtist" maxlength="40" placeholder="예: 비비" autocomplete="off"></label>
+              <label class="field">추천 한마디 (선택)<input id="rNote" maxlength="100" placeholder="이 노래가 좋은 이유"></label>
+              <input id="rTrap" class="trap" tabindex="-1" autocomplete="off" aria-hidden="true">
+              <p class="err" id="rErr"></p>
+              <button class="btn" id="rSend">추천곡 바로 올리기</button>
+            </div>` : ''}
+            ${list.length ? `<div class="song-list">${list.map((m, idx) => {
+              const sid = m.id || ('s' + idx);
+              const isOn = sid === activeId;
+              return `<div class="song-card${isOn ? ' playing' : ''}${isOn && st && st.paused ? ' paused' : ''}" data-sid="${esc(sid)}" data-idx="${idx}" role="button" tabindex="0">
+                <div class="song-art-wrap">
+                  ${m.artwork ? `<img class="song-art" src="${esc(m.artwork)}" alt="" loading="lazy">` : '<div class="song-art ph">♪</div>'}
+                  <span class="song-play-ic">${m.previewUrl ? '▶' : '↗'}</span>
+                </div>
+                <div class="song-meta">
+                  <b>${esc(m.title)}</b>
+                  <span class="song-sub">${esc(m.artist || '아티스트 미상')}</span>
+                  ${m.note ? `<span class="song-note">"${esc(m.note)}"</span>` : ''}
+                </div>
+                <a class="song-yt" href="${ytLink(m.title, m.artist)}" target="_blank" rel="noopener" title="YouTube에서 풀곡 듣기">YT ↗</a>
+              </div>`;
+            }).join('')}</div>` : `<div class="soon" style="padding:28px 10px"><p>아직 추천곡이 없어요</p><p class="muted">위에서 첫 번째 노래를 추천하면 바로 플레이리스트에 올라가요!</p></div>`}`;
+
+          $('mAddBtn').onclick = () => { showForm = !openForm; picked = null; draw(); };
+
+          body.querySelectorAll('.song-card').forEach(card => {
+            const run = () => {
+              const song = list[Number(card.dataset.idx)];
+              if (!song) return;
+              if (!song.id) song.id = card.dataset.sid;
+              playAt(song);
+            };
+            card.onclick = (e) => { if (e.target.closest('.song-yt')) return; run(); };
+            card.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); run(); } };
+          });
+
+          if (openForm && $('rTitle')) {
+            const runSearch = (q) => {
+              const box = $('rSug');
+              if (!box) return;
+              if (q.length < 2) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+              fetch('/api/guestbook?kind=search&q=' + encodeURIComponent(q))
+                .then(r => r.ok ? r.json() : Promise.reject())
+                .then(j => {
+                  const items = (j && Array.isArray(j.results)) ? j.results : [];
+                  if (!$('rSug')) return;
+                  if (!items.length) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+                  box.innerHTML = items.map((it, i) => `<button type="button" class="sug-item" data-si="${i}">
+                    ${it.artwork ? `<img src="${esc(it.artwork)}" alt="">` : '<span class="ph">♪</span>'}
+                    <span><b>${esc(it.title)}</b><em>${esc(it.artist)}</em></span>
+                    <i>선택</i>
+                  </button>`).join('');
+                  box.classList.remove('hidden');
+                  box.querySelectorAll('.sug-item').forEach(btn => {
+                    btn.onclick = () => {
+                      const it = items[Number(btn.dataset.si)];
+                      if (!it) return;
+                      picked = it;
+                      $('rTitle').value = it.title;
+                      $('rArtist').value = it.artist;
+                      box.classList.add('hidden');
+                      Sound.sfx('tap');
+                    };
+                  });
+                })
+                .catch(() => {});
+            };
+            $('rTitle').oninput = (e) => {
+              picked = null;
+              clearTimeout(searchTimer);
+              const q = e.target.value.trim();
+              searchTimer = setTimeout(() => runSearch(q), 340);
+            };
+            $('rSend').onclick = async () => {
+              const title = $('rTitle').value.trim(), artist = $('rArtist').value.trim(), note = $('rNote').value.trim();
+              if (!title) { $('rErr').textContent = '노래 제목을 적어 주세요.'; $('rTitle').focus(); return; }
+              $('rSend').disabled = true; $('rSend').textContent = '올리는 중…';
+              try {
+                const payload = {
+                  kind: 'song', title, artist, message: note, website: $('rTrap').value,
+                  previewUrl: picked && picked.title === title ? picked.previewUrl : '',
+                  artwork: picked && picked.title === title ? picked.artwork : '',
+                };
+                const r = await fetch('/api/guestbook', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+                if (r.status === 429) throw Object.assign(new Error('slow'), { code: 'slow' });
+                if (!r.ok) throw new Error('server');
+                const res = await r.json().catch(() => ({}));
+                const added = (res && res.song) || { id: 'local-' + Date.now(), title, artist, note, artwork: payload.artwork, previewUrl: payload.previewUrl, at: new Date().toISOString() };
+                list = songListCache = [added, ...list.filter(x => x.id !== added.id)].slice(0, 40);
+                store.set('yd.songsCache', JSON.stringify(list));
+                showForm = false; picked = null;
+                toast('플레이리스트에 바로 올라갔어요! 🎵');
+                draw();
+                if (added.previewUrl) playAt(added);
+              } catch (e) {
+                $('rSend').disabled = false; $('rSend').textContent = '추천곡 바로 올리기';
+                $('rErr').innerHTML = e.code === 'slow' ? '조금 뒤에 다시 보내 주세요. (1분에 한 번)' : '지금은 서버에 연결할 수 없어요. <button class="link" id="rMail">메일로 보내기</button>';
+                if ($('rMail')) $('rMail').onclick = () => openApp('mail');
+              }
+            };
+          }
         }
+        updateNowBar();
       };
+
+      this._unsub = Sound.onSongChange(() => {
+        if (currentApp === 'music') updateNowBar();
+      });
       draw();
+      fetchSongs(true);
     },
   },
 
