@@ -546,4 +546,352 @@
       };
     },
   });
+
+  /* ---------- 5. 총알 피하기 (휴리스틱 상대 드래그 탄막 닷지) ---------- */
+  Mini.register({
+    id: 'bullet', order: 2, name: '총알 피하기',
+    how: '아무 곳이나 드래그(방향키)로 이동!<br>가운데 작은 점만 안 맞으면 OK · 스치면 EMP 충전!',
+    unit: '초', medals: [15, 30, 50], color: '#1e1b4b',
+    icon: ['..X..X..', '........', 'X..XX..X', '..XXXX..', '..XXXX..', 'X..XX..X', '........', '..X..X..'],
+    readyHtml: (a) => `<p class="muted-l">${a.heroNote()} · 손가락이 캐릭터를 안 가리게 상대 드래그!</p>`,
+    create(a) {
+      const W = a.W, H = a.H, ctx = a.ctx, fx = a.fx;
+      const TOP = 56, BOT = H - 18, PAD = 10;
+      const CORE_R = 2.7;          // 실제 피격 코어(관대한 탄막 히트박스)
+      const GRAZE_R = 13.5;        // 아슬아슬 스치기(그레이즈) 판정 반경
+      const GRAZE_MAX = 10;        // 10회 스치면 EMP 충격파 자동 발동
+
+      let px = W / 2, py = H * 0.62;
+      let dragging = false, lastX = 0, lastY = 0;
+      const keys = { l: false, r: false, u: false, d: false };
+      let t = 0, dead = 0, invuln = 1.0, shield = 0;
+      let graze = 0, grazeTotal = 0;
+      let bullets = [], lasers = [], items = [], waves = [];
+      let spawnCd = 0.45, patternCd = 5.5, itemCd = 9.0, waveIdx = 0;
+      // 배경 별
+      const stars = Array.from({ length: 28 }, () => ({
+        x: Math.random() * W, y: TOP + Math.random() * (BOT - TOP),
+        s: 0.5 + Math.random() * 1.1, v: 6 + Math.random() * 14,
+      }));
+
+      // 플레이어 근처 억까 스폰 방지용 안전한 가장자리 좌표 생성
+      function safeEdge() {
+        for (let tries = 0; tries < 10; tries++) {
+          const side = Math.floor(Math.random() * 4);
+          let x, y;
+          if (side === 0) { x = Math.random() * W; y = TOP - 6; }
+          else if (side === 1) { x = Math.random() * W; y = BOT + 6; }
+          else if (side === 2) { x = -6; y = TOP + Math.random() * (BOT - TOP); }
+          else { x = W + 6; y = TOP + Math.random() * (BOT - TOP); }
+          if (Math.hypot(x - px, y - py) > 48) return { x, y, side };
+        }
+        return { x: px < W / 2 ? W + 6 : -6, y: TOP - 6, side: 0 };
+      }
+
+      function addBullet(x, y, vx, vy, r, c) {
+        bullets.push({ x, y, vx, vy, r: r || 2.8, c: c || '#fde047', grazed: false });
+      }
+
+      // EMP 충격파: 주변 총알을 싹 지우고 도파민 연출
+      function triggerEmp(cx, cy, radius, label, color) {
+        waves.push({ x: cx, y: cy, r: 6, max: radius, c: color || '#38bdf8', t: 0 });
+        let cleared = 0;
+        bullets = bullets.filter(b => {
+          if (Math.hypot(b.x - cx, b.y - cy) <= radius) {
+            cleared++;
+            fx.burst(b.x, b.y, [b.c, '#ffffff'], 4, 48);
+            return false;
+          }
+          return true;
+        });
+        fx.hitstop(28); fx.shake(2.6, 0.22); fx.flash(color || '#38bdf8', 0.16);
+        fx.pop(cleared > 0 ? `${label} ×${cleared}` : label, cx, Math.max(TOP + 18, cy - 16), color || '#38bdf8', 12);
+        Sound.sfx('win');
+      }
+
+      function spawnBasic() {
+        const e = safeEdge();
+        const diff = Math.min(1, t / 55);
+        const spd = 46 + diff * 54 + Math.random() * 20;
+        // 45% 확률로 플레이어 근처를 향해 조준(살짝 오차), 나머지는 랜덤 가로지르기
+        const aimed = Math.random() < (0.35 + diff * 0.3);
+        const tx = aimed ? px + (Math.random() - 0.5) * 26 : 16 + Math.random() * (W - 32);
+        const ty = aimed ? py + (Math.random() - 0.5) * 26 : TOP + 20 + Math.random() * (BOT - TOP - 40);
+        const ang = Math.atan2(ty - e.y, tx - e.x);
+        addBullet(e.x, e.y, Math.cos(ang) * spd, Math.sin(ang) * spd, aimed ? 3.0 : 2.6, aimed ? '#fb7185' : '#fde047');
+      }
+
+      function spawnPattern() {
+        waveIdx++;
+        const diff = Math.min(1, t / 50);
+        const roll = t < 12 ? 0 : t < 24 ? (waveIdx % 2) : (waveIdx % 3);
+        if (roll === 0) {
+          // 부채꼴 3~5발 산탄
+          const e = safeEdge();
+          const base = Math.atan2(py - e.y, px - e.x);
+          const cnt = t > 25 ? 5 : 3;
+          const spd = 56 + diff * 36;
+          for (let i = 0; i < cnt; i++) {
+            const off = (i - (cnt - 1) / 2) * 0.22;
+            addBullet(e.x, e.y, Math.cos(base + off) * spd, Math.sin(base + off) * spd, 2.9, '#c084fc');
+          }
+          Sound.sfx('pop');
+        } else if (roll === 1) {
+          // 코너 원형 링 탄막 (충분한 간격으로 읽고 피하기 좋게)
+          const cx = px < W / 2 ? W - 22 : 22;
+          const cy = py < (TOP + BOT) / 2 ? BOT - 24 : TOP + 24;
+          const n = t > 35 ? 10 : 8;
+          const spd = 44 + diff * 30;
+          const rot = Math.random() * Math.PI;
+          for (let i = 0; i < n; i++) {
+            const ang = rot + (Math.PI * 2 * i) / n;
+            addBullet(cx, cy, Math.cos(ang) * spd, Math.sin(ang) * spd, 2.7, '#38bdf8');
+          }
+          fx.burst(cx, cy, '#38bdf8', 8, 40);
+          Sound.sfx('pop');
+        } else {
+          // 예고선 레이저 (0.85초 경고 점선 후 발사 — 읽고 피하는 쾌감)
+          const horiz = Math.random() < 0.55;
+          const pos = horiz
+            ? clamp(py + (Math.random() - 0.5) * 44, TOP + 24, BOT - 24)
+            : clamp(px + (Math.random() - 0.5) * 44, 24, W - 24);
+          lasers.push({ horiz, pos, warn: 0.85, fire: 0.28, hit: false });
+          Sound.sfx('tap');
+        }
+      }
+
+      return {
+        down(x, y) {
+          if (x === undefined || y === undefined) return;
+          dragging = true; lastX = x; lastY = y;
+        },
+        move(x, y, pressed) {
+          if (!pressed) { dragging = false; return; }
+          if (!dragging) { dragging = true; lastX = x; lastY = y; return; }
+          // 휴리스틱 상대 이동(1.22x 감도 + 가장자리 즉시 재정렬로 데드존 제거)
+          const dx = (x - lastX) * 1.22, dy = (y - lastY) * 1.22;
+          lastX = x; lastY = y;
+          if (!dead) {
+            px = clamp(px + dx, PAD, W - PAD);
+            py = clamp(py + dy, TOP + PAD, BOT - PAD);
+          }
+        },
+        up() { dragging = false; },
+        key(code, d) {
+          if (code === 'ArrowLeft') keys.l = d;
+          else if (code === 'ArrowRight') keys.r = d;
+          else if (code === 'ArrowUp') keys.u = d;
+          else if (code === 'ArrowDown') keys.d = d;
+        },
+        update(dt) {
+          stars.forEach(s => { s.y += s.v * dt; if (s.y > BOT) { s.y = TOP; s.x = Math.random() * W; } });
+          waves.forEach(w => { w.t += dt; w.r = 6 + (w.max - 6) * Math.min(1, w.t / 0.32); });
+          waves = waves.filter(w => w.t < 0.36);
+
+          if (dead) {
+            dead += dt;
+            if (dead > 0.55) a.end(Number(t.toFixed(1)));
+            return;
+          }
+
+          t += dt;
+          invuln = Math.max(0, invuln - dt);
+
+          // 키보드 이동 (대각선 속도 정규화)
+          let kx = (keys.r ? 1 : 0) - (keys.l ? 1 : 0);
+          let ky = (keys.d ? 1 : 0) - (keys.u ? 1 : 0);
+          if (kx || ky) {
+            const len = Math.hypot(kx, ky);
+            const kspd = 128;
+            px = clamp(px + (kx / len) * kspd * dt, PAD, W - PAD);
+            py = clamp(py + (ky / len) * kspd * dt, TOP + PAD, BOT - PAD);
+          }
+
+          // 스폰 템포: 초반 여유롭고 갈수록 촘촘
+          const maxBullets = Math.min(72, 16 + Math.floor(t * 1.25));
+          spawnCd -= dt;
+          if (spawnCd <= 0 && bullets.length < maxBullets) {
+            spawnBasic();
+            if (t > 22 && Math.random() < 0.35) spawnBasic();
+            spawnCd = Math.max(0.11, 0.42 - t * 0.0055);
+          }
+          patternCd -= dt;
+          if (patternCd <= 0) {
+            spawnPattern();
+            patternCd = Math.max(2.1, 5.2 - t * 0.055);
+          }
+          // 아이템 (황금 EMP 별 / 시안 실드)
+          itemCd -= dt;
+          if (itemCd <= 0 && items.length < 2) {
+            const kind = shield === 0 && Math.random() < 0.45 ? 'shield' : 'star';
+            items.push({
+              x: 24 + Math.random() * (W - 48),
+              y: TOP + 28 + Math.random() * (BOT - TOP - 56),
+              kind, life: 8.5,
+            });
+            itemCd = 8.5 + Math.random() * 4;
+          }
+
+          // 아이템 충돌
+          items = items.filter(it => {
+            it.life -= dt;
+            if (Math.hypot(it.x - px, it.y - py) < 14) {
+              if (it.kind === 'shield') {
+                shield = 1;
+                fx.pop('실드 ON!', it.x, it.y - 10, '#38bdf8', 12);
+                fx.burst(it.x, it.y, '#38bdf8', 12, 65);
+                Sound.sfx('coin');
+              } else {
+                triggerEmp(it.x, it.y, 76, '별 EMP!', '#ffd60a');
+              }
+              return false;
+            }
+            return it.life > 0;
+          });
+
+          // 총알 이동 + 그레이즈 + 피격 판정
+          let hitNow = false;
+          bullets = bullets.filter(b => {
+            b.x += b.vx * dt; b.y += b.vy * dt;
+            if (b.x < -14 || b.x > W + 14 || b.y < TOP - 14 || b.y > BOT + 14) return false;
+            const d = Math.hypot(b.x - px, b.y - py);
+            const hitR = CORE_R + b.r * 0.72;
+            if (invuln <= 0 && d < hitR) { hitNow = true; return false; }
+            if (!b.grazed && d < GRAZE_R) {
+              b.grazed = true;
+              graze++; grazeTotal++;
+              pitch(graze, 660);
+              fx.burst((px + b.x) / 2, (py + b.y) / 2, ['#ffffff', '#38bdf8'], 4, 42);
+              if (graze >= GRAZE_MAX) {
+                graze = 0;
+                triggerEmp(px, py, 74, 'EMP 충격파!', '#38bdf8');
+              }
+            }
+            return true;
+          });
+
+          // 레이저 업데이트
+          lasers = lasers.filter(l => {
+            if (l.warn > 0) {
+              l.warn -= dt;
+              if (l.warn <= 0) { fx.shake(1.8, 0.14); Sound.sfx('bomb'); }
+              return true;
+            }
+            l.fire -= dt;
+            if (invuln <= 0) {
+              const dist = l.horiz ? Math.abs(py - l.pos) : Math.abs(px - l.pos);
+              if (dist < CORE_R + 3.2) hitNow = true;
+            }
+            return l.fire > 0;
+          });
+
+          if (hitNow) {
+            if (shield > 0) {
+              shield = 0; invuln = 1.3;
+              triggerEmp(px, py, 82, '실드 방어!', '#38bdf8');
+            } else {
+              dead = 0.01;
+              fx.hitstop(50); fx.shake(4.2, 0.35); fx.flash('#ff5c5c', 0.25);
+              fx.burst(px, py, ['#ff5c5c', '#ffd60a', '#ffffff'], 22, 110);
+              Sound.sfx('hit');
+            }
+          }
+
+          a.score(`${t.toFixed(1)}초${shield ? ' 🛡️' : ''}`);
+        },
+        draw() {
+          // 딥 스페이스 아레나 배경
+          a.rect('#0f1026', 0, 0, W, H);
+          stars.forEach(s => a.circle('rgba(255,255,255,.32)', s.x, s.y, s.s));
+          // 아레나 경계
+          ctx.strokeStyle = 'rgba(129,140,248,.28)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(2.5, TOP, W - 5, BOT - TOP);
+
+          // 상단 그레이즈 EMP 게이지 바
+          const gw = W - 28, gx = 14, gy = TOP + 5;
+          a.rrect('rgba(255,255,255,.12)', gx, gy, gw, 4, 2);
+          if (graze > 0) a.rrect('#38bdf8', gx, gy, gw * (graze / GRAZE_MAX), 4, 2);
+
+          // EMP 파동 링
+          waves.forEach(w => {
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, 1 - w.t / 0.36);
+            ctx.strokeStyle = w.c;
+            ctx.lineWidth = 2.6;
+            ctx.beginPath(); ctx.arc(w.x, w.y, w.r, 0, Math.PI * 2); ctx.stroke();
+            ctx.restore();
+          });
+
+          // 레이저 (예고 점선 → 네온 빔)
+          lasers.forEach(l => {
+            ctx.save();
+            if (l.warn > 0) {
+              ctx.strokeStyle = Math.floor(l.warn * 18) % 2 ? 'rgba(251,113,133,.85)' : 'rgba(255,255,255,.35)';
+              ctx.lineWidth = 1.2;
+              ctx.setLineDash([4, 4]);
+              ctx.beginPath();
+              if (l.horiz) { ctx.moveTo(3, l.pos); ctx.lineTo(W - 3, l.pos); }
+              else { ctx.moveTo(l.pos, TOP); ctx.lineTo(l.pos, BOT); }
+              ctx.stroke();
+            } else {
+              const aBeam = Math.min(1, l.fire / 0.14);
+              ctx.globalAlpha = aBeam;
+              if (l.horiz) {
+                a.rect('rgba(251,113,133,.45)', 3, l.pos - 5.5, W - 6, 11);
+                a.rect('#ffffff', 3, l.pos - 2.2, W - 6, 4.4);
+              } else {
+                a.rect('rgba(251,113,133,.45)', l.pos - 5.5, TOP, 11, BOT - TOP);
+                a.rect('#ffffff', l.pos - 2.2, TOP, 4.4, BOT - TOP);
+              }
+            }
+            ctx.restore();
+          });
+
+          // 아이템
+          items.forEach(it => {
+            const pulse = 1 + Math.sin(t * 9) * 0.14;
+            if (it.kind === 'shield') {
+              a.circle('rgba(56,189,248,.28)', it.x, it.y, 9 * pulse);
+              a.circle('#38bdf8', it.x, it.y, 5.5);
+              a.circle('#ffffff', it.x - 1.4, it.y - 1.4, 1.8);
+            } else {
+              a.circle('rgba(255,214,10,.28)', it.x, it.y, 9 * pulse);
+              a.poly('#ffd60a', [it.x, it.y - 6, it.x + 2, it.y - 2, it.x + 6, it.y, it.x + 2, it.y + 2, it.x, it.y + 6, it.x - 2, it.y + 2, it.x - 6, it.y, it.x - 2, it.y - 2]);
+            }
+          });
+
+          // 총알 (외곽 글로우 + 하얀 코어)
+          bullets.forEach(b => {
+            a.circle(b.c, b.x, b.y, b.r + 0.9);
+            a.circle('#ffffff', b.x, b.y, b.r * 0.55);
+          });
+
+          // 플레이어 캐릭터 + 관대한 중심 코어 표시 + 실드 링
+          if (!dead) {
+            if (invuln <= 0 || Math.floor(invuln * 18) % 2 === 0) {
+              a.hero(px, py, { size: 15, shadow: false });
+              // 그레이즈 범위 은은한 링
+              ctx.save();
+              ctx.strokeStyle = 'rgba(56,189,248,.16)';
+              ctx.lineWidth = 0.8;
+              ctx.beginPath(); ctx.arc(px, py, GRAZE_R, 0, Math.PI * 2); ctx.stroke();
+              if (shield > 0) {
+                ctx.strokeStyle = '#38bdf8';
+                ctx.lineWidth = 1.8;
+                ctx.beginPath(); ctx.arc(px, py, 10.5 + Math.sin(t * 8) * 0.8, 0, Math.PI * 2); ctx.stroke();
+              }
+              ctx.restore();
+              // 실제 피격 코어 점 (직관적 휴리스틱 가시성)
+              a.circle('rgba(56,189,248,.5)', px, py, CORE_R + 1.1);
+              a.circle('#ffffff', px, py, CORE_R * 0.72);
+            }
+          }
+
+          if (t < 2.6) a.text('아무 곳이나 드래그해서 피하세요!', W / 2, H - 6, 9.5, 'rgba(255,255,255,.85)');
+          else if (grazeTotal > 0) a.text(`그레이즈 ${grazeTotal} · EMP ${graze}/${GRAZE_MAX}`, W / 2, H - 6, 8.5, 'rgba(148,163,184,.85)');
+        },
+      };
+    },
+  });
 })();
