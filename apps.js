@@ -136,20 +136,18 @@ const APPS = {
       const compose = () => {
         b.innerHTML = `<button class="link" id="toInbox">◀ 받은 메일함</button>
           <label class="field">받는 사람<input value="${EMAIL}" disabled></label>
-          <label class="field">제목<input id="mSub" maxlength="80" placeholder="예: 게임 재밌어요"></label>
-          <label class="field">내용<textarea id="mBody" maxlength="2000" placeholder="하고 싶은 말을 적어 주세요"></textarea></label>
+          <label class="field">제목<input id="mSub" maxlength="80" placeholder="제목"></label>
+          <label class="field">내용<textarea id="mBody" maxlength="2000" placeholder="내용"></textarea></label>
           <p class="err" id="mErr"></p>
-          <button class="btn" id="mSend">보내기</button>
-          <p class="muted">보내기를 누르면 이 기기의 메일 앱이 열려요.</p>`;
+          <button class="btn" id="mSend">보내기</button>`;
         $('toInbox').onclick = inbox;
         $('mSend').onclick = () => {
           const sub = $('mSub').value.trim(), body = $('mBody').value.trim();
-          if (!body) { $('mErr').textContent = '내용을 한 글자 이상 적어 주세요.'; $('mBody').focus(); return; }
+          if (!body) { $('mErr').textContent = '내용을 입력해 주세요.'; $('mBody').focus(); return; }
           location.href = `mailto:${EMAIL}?subject=${encodeURIComponent(sub || '[youdondy.com] 메일')}&body=${encodeURIComponent(body)}`;
-          b.innerHTML = `<div class="box"><h3>메일 앱을 열었어요</h3><p>메일 앱에서 보내기를 누르면 전송돼요.</p>
-            <p>메일 앱이 안 열렸다면 주소를 복사해서 직접 보내 주세요.</p></div>
-            <button class="btn line" id="copyMail">주소 복사: ${EMAIL}</button><button class="btn" id="toInbox2">받은 메일함으로</button>`;
-          $('copyMail').onclick = async () => { try { await navigator.clipboard.writeText(EMAIL); toast('주소를 복사했어요'); } catch { toast(EMAIL); } };
+          b.innerHTML = `<div class="box"><h3>메일 앱 열림</h3><p class="muted">안 열리면 주소를 복사해 보내 주세요.</p></div>
+            <button class="btn line" id="copyMail">주소 복사 · ${EMAIL}</button><button class="btn" id="toInbox2">받은 메일함</button>`;
+          $('copyMail').onclick = async () => { try { await navigator.clipboard.writeText(EMAIL); toast('복사됨'); } catch { toast(EMAIL); } };
           $('toInbox2').onclick = inbox;
         };
       };
@@ -203,13 +201,12 @@ const APPS = {
   },
 
   web: {
-    name: '브라우저', desc: '인터넷 검색', color: '#5e5ce6', fg: '#fff',
+    name: '브라우저', desc: '검색', color: '#5e5ce6', fg: '#fff',
     svg: ICONS.web,
     render(b) {
       b.innerHTML = `<div class="url">youdondy://start</div>
         <div class="portal"><div class="logo">youdondy</div>
-        <form id="searchForm"><input id="q" placeholder="검색어를 입력하고 Enter" autocomplete="off"></form>
-        <p class="muted" style="margin-top:10px">검색 결과는 새 탭(Google)에서 열려요.</p></div>`;
+        <form id="searchForm"><input id="q" placeholder="Google 검색" autocomplete="off"></form></div>`;
       $('searchForm').onsubmit = (e) => {
         e.preventDefault();
         const q = $('q').value.trim();
@@ -220,23 +217,22 @@ const APPS = {
   },
 
   settings: {
-    name: '설정', desc: '글꼴 · 잠금 · 기록', color: '#8e8e93', fg: '#fff',
+    name: '설정', desc: '글꼴 · 화면 · 잠금', color: '#8e8e93', fg: '#fff',
     svg: ICONS.settings,
     render(b) {
-      b.innerHTML = `<div class="row"><div>앱 글꼴<br><span class="muted">게임 화면은 항상 픽셀</span></div>
+      b.innerHTML = `<div class="row"><div>글꼴</div>
           <div class="seg"><button id="fPixel">픽셀</button><button id="fClean">깔끔</button></div></div>
-        <div class="row"><div>잠금 다시 걸기<br><span class="muted">다음엔 다시 정상까지 올라가야 해요</span></div><button id="relock">잠그기</button></div>
-        <div class="row"><div>게임 기록 지우기<br><span class="muted">최고 기록과 메달이 모두 사라져요</span></div><button id="wipe">지우기</button></div>
-        <div class="row"><div>화면 모드<br><span class="muted">자동은 기기 설정을 따라가요</span></div>
+        <div class="row"><div>화면 모드</div>
           <div class="seg" id="thSeg"><button data-t="auto">자동</button><button data-t="light">라이트</button><button data-t="dark">다크</button></div></div>
-        <div class="row"><div>소리 상태<br><span class="muted" id="sndState">${Sound.status()}</span></div><button id="sndTest">테스트</button></div>
-        <div class="row"><div>효과음<br><span class="muted">게임과 버튼 소리</span></div>
+        <div class="row"><div>효과음</div>
           <button class="switch${Sound.sfxOn ? ' on' : ''}" id="sfxSw" role="switch" aria-checked="${Sound.sfxOn}" aria-label="효과음"><i></i></button></div>
-        <div class="row"><div>무중력<br><span class="muted">홈 화면 아이콘이 둥둥 떠다녀요. 잡아서 던질 수 있어요</span></div>
+        <div class="row"><div>무중력<br><span class="muted">홈 아이콘 자유 이동</span></div>
           <button class="switch${ZeroG.on ? ' on' : ''}" id="zgSw" role="switch" aria-checked="${ZeroG.on}" aria-label="무중력"><i></i></button></div>
+        <div class="row"><div>소리 상태<br><span class="muted" id="sndState">${Sound.status()}</span></div><button id="sndTest">테스트</button></div>
+        <div class="row"><div>화면 잠금</div><button id="relock">잠그기</button></div>
+        <div class="row"><div>게임 기록 초기화</div><button id="wipe">초기화</button></div>
         <div class="row"><div>문의</div><span class="muted">${EMAIL}</span></div>
-        <div class="row"><div>버전</div><span class="muted">0.3 프로토타입</span></div>
-        <p class="muted">기록과 설정은 이 브라우저에만 저장돼요.</p>`;
+        <div class="row"><div>버전</div><span class="muted">1.1</span></div>`;
       const seg = () => { $('fPixel').classList.toggle('on', isPixel()); $('fClean').classList.toggle('on', !isPixel()); };
       $('fPixel').onclick = () => { setPixel(true); seg(); };
       $('fClean').onclick = () => { setPixel(false); seg(); };
@@ -246,20 +242,20 @@ const APPS = {
       th();
       $('sndTest').onclick = () => { Sound.test(); setTimeout(() => { $('sndState').textContent = Sound.status() + (Sound.lastError ? ' · ' + Sound.lastError : ''); }, 400); };
       $('sfxSw').onclick = () => { Sound.setSfx(!Sound.sfxOn); $('sfxSw').classList.toggle('on', Sound.sfxOn); $('sfxSw').setAttribute('aria-checked', Sound.sfxOn); Sound.sfx('coin'); };
-      $('zgSw').onclick = () => { ZeroG.set(!ZeroG.on); $('zgSw').classList.toggle('on', ZeroG.on); $('zgSw').setAttribute('aria-checked', ZeroG.on); toast(ZeroG.on ? '무중력 켜짐. 홈 화면으로 가 보세요' : '중력이 돌아왔어요'); };
+      $('zgSw').onclick = () => { ZeroG.set(!ZeroG.on); $('zgSw').classList.toggle('on', ZeroG.on); $('zgSw').setAttribute('aria-checked', ZeroG.on); toast(ZeroG.on ? '무중력 ON' : '무중력 OFF'); };
       confirmBtn($('relock'), '잠그기', () => { store.del(KEY_UNLOCKED); store.del(KEY_FAILS); renderLock(); currentApp = null; show('lock'); });
-      confirmBtn($('wipe'), '지우기', () => { Mini.GAMES.forEach(g => store.del('yd.best.' + g.id)); toast('게임 기록을 지웠어요'); APPS.settings.render(b); });
+      confirmBtn($('wipe'), '초기화', () => { Mini.GAMES.forEach(g => store.del('yd.best.' + g.id)); toast('초기화됨'); APPS.settings.render(b); });
     },
   },
 
   photo: {
-    name: '사진', desc: '사진첩 (준비 중)', color: '#ffffff', fg: '#ff9500',
+    name: '사진', desc: '사진첩', color: '#ffffff', fg: '#ff9500',
     svg: ICONS.photo,
-    render(b) { b.innerHTML = `<div class="photos">${'<div>?</div>'.repeat(12)}</div><p class="muted" style="margin-top:12px">사진은 준비 중이에요.</p>`; },
+    render(b) { b.innerHTML = `<div class="photos">${'<div>?</div>'.repeat(12)}</div><p class="muted center" style="margin-top:12px">준비 중</p>`; },
   },
 
   memo: {
-    name: '메모', desc: '간단한 메모', color: '#ffd60a', fg: '#1c1c1e',
+    name: '메모', desc: '메모', color: '#ffd60a', fg: '#1c1c1e',
     svg: ICONS.memo,
     render(b) {
       const load = () => {
@@ -270,13 +266,12 @@ const APPS = {
       const save = (l) => store.set('yd.memos', JSON.stringify(l));
       const draw = () => {
         const list = load();
-        b.innerHTML = `<label class="field">새 메모<textarea id="mIn" placeholder="자유롭게 적어 보세요"></textarea></label>
+        b.innerHTML = `<label class="field"><textarea id="mIn" placeholder="메모 입력"></textarea></label>
           <button class="btn" id="mSave">저장</button>
-          <p class="section">저장한 메모 ${list.length}장</p>
+          <p class="section">메모 ${list.length}</p>
           <div class="memos">${list.length ? list.map((m, i) => `<div class="memo-card"><p>${esc(m.text).replace(/\n/g, '<br>')}</p>
-            <div class="memo-foot"><span>${new Date(m.at).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric' })}</span><button data-i="${i}" title="찢어서 버리기">찢기</button></div></div>`).join('')
-            : '<p class="muted center">저장한 메모가 없어요</p>'}</div>
-          <p class="muted">이 브라우저에만 저장돼요.</p>`;
+            <div class="memo-foot"><span>${new Date(m.at).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric' })}</span><button data-i="${i}" title="찢기">찢기</button></div></div>`).join('')
+            : '<p class="muted center">저장한 메모 없음</p>'}</div>`;
         $('mSave').onclick = () => {
           const v = $('mIn').value.trim();
           if (!v) { toast('내용을 적어 주세요'); $('mIn').focus(); return; }
@@ -616,12 +611,12 @@ const APPS = {
   },
 
   light: {
-    name: '손전등', desc: '화면을 밝게 켜기', color: '#2c2c2e', fg: '#ffd60a',
+    name: '손전등', desc: '손전등', color: '#2c2c2e', fg: '#ffd60a',
     svg: ICONS.light,
     render(b) {
       let on = false;
       const draw = () => {
-        b.innerHTML = `<div class="torch${on ? ' on' : ''}"><button id="tBtn">${on ? '끄기' : '켜기'}</button><p>${on ? '화면이 손전등이 됐어요' : '버튼을 누르면 화면이 밝아져요'}</p></div>`;
+        b.innerHTML = `<div class="torch${on ? ' on' : ''}"><button id="tBtn">${on ? '끄기' : '켜기'}</button></div>`;
         $('tBtn').onclick = () => { on = !on; draw(); };
       };
       draw();
@@ -629,15 +624,15 @@ const APPS = {
   },
 
   guest: {
-    name: '방명록', desc: '나에게 한마디 남기기', color: '#11a36a', fg: '#fff',
+    name: '방명록', desc: '방명록', color: '#11a36a', fg: '#fff',
     svg: ICONS.guest,
     render(b) {
       const sent = () => { try { return JSON.parse(store.get('yd.gbSent') || '[]'); } catch { return []; } };
       const draw = () => {
         const mine = sent();
-        b.innerHTML = `<div class="gb-hero"><b>방명록</b><p>하고 싶은 말을 남겨 주세요. 남긴 글은 <b>주인만</b> 볼 수 있어요.</p></div>
-          <label class="field">이름 (선택)<input id="gbName" maxlength="20" placeholder="익명"></label>
-          <label class="field">남길 말<textarea id="gbMsg" maxlength="500" placeholder="응원, 피드백, 아무 말이나 좋아요"></textarea></label>
+        b.innerHTML = `<div class="gb-hero"><b>방명록</b><p>주인에게만 전달돼요.</p></div>
+          <label class="field">이름<input id="gbName" maxlength="20" placeholder="익명"></label>
+          <label class="field">내용<textarea id="gbMsg" maxlength="500" placeholder="한마디 남기기"></textarea></label>
           <input id="gbTrap" class="trap" tabindex="-1" autocomplete="off" aria-hidden="true">
           <div class="gb-meta"><span class="err" id="gbErr"></span><span class="muted" id="gbCount">0 / 500</span></div>
           <button class="btn" id="gbSend">남기기</button>
@@ -647,7 +642,7 @@ const APPS = {
       };
       async function send() {
         const name = $('gbName').value.trim().slice(0, 20), message = $('gbMsg').value.trim();
-        if (!message) { $('gbErr').textContent = '한 글자 이상 적어 주세요.'; $('gbMsg').focus(); return; }
+        if (!message) { $('gbErr').textContent = '내용을 입력해 주세요.'; $('gbMsg').focus(); return; }
         $('gbSend').disabled = true; $('gbSend').textContent = '보내는 중…';
         try {
           // 서버: functions/api/guestbook.js (Cloudflare Pages Functions + KV)
@@ -655,10 +650,10 @@ const APPS = {
           if (r.status === 429) throw Object.assign(new Error('slow'), { code: 'slow' });
           if (!r.ok) throw new Error('server');
           const l = sent(); l.unshift({ name: name || '익명', message, at: Date.now() }); store.set('yd.gbSent', JSON.stringify(l.slice(0, 20)));
-          draw(); toast('잘 전달됐어요. 고마워요!');
+          draw(); toast('전달됐어요');
         } catch (e) {
           $('gbSend').disabled = false; $('gbSend').textContent = '남기기';
-          $('gbErr').innerHTML = e.code === 'slow' ? '조금 뒤에 다시 남겨 주세요. (1분에 한 번)' : '지금은 방명록에 연결할 수 없어요. <button class="link" id="gbMail">메일로 보내기</button>';
+          $('gbErr').innerHTML = e.code === 'slow' ? '1분 뒤에 다시 시도해 주세요.' : '전송 실패 · <button class="link" id="gbMail">메일로 보내기</button>';
           if ($('gbMail')) $('gbMail').onclick = () => openApp('mail');
         }
       }
@@ -670,10 +665,10 @@ const APPS = {
   chat: CHAT_APP,
 
   help: {
-    name: '도움말', desc: '저장 안내', color: '#af52de', fg: '#fff',
+    name: '도움말', desc: '안내', color: '#af52de', fg: '#fff',
     svg: ICONS.help,
     render(b) {
-      b.innerHTML = `<div class="box"><h3>저장</h3><p>게임 기록, 코인, 인형 도감, 메모, 방명록에 내가 남긴 글 목록은 이 브라우저에만 저장돼요. 방명록 글 자체는 주인에게 전달돼요.</p><p>다른 기기나 다른 브라우저에서는 처음 상태로 보이고, 시크릿 창은 닫으면 지워져요.</p></div>`;
+      b.innerHTML = `<div class="box"><h3>저장 안내</h3><p>게임 기록·코인·도감·메모는 이 브라우저에 저장됩니다.</p><p class="muted">방명록과 추천곡은 주인에게 전달됩니다.</p></div>`;
     },
   },
 };
@@ -682,10 +677,10 @@ const APPS = {
 function avatarRow() {
   const av = Dolls.avatar(), owned = Dolls.list.filter(p => Dolls.owned()[p.id]);
   return `<div class="avatar-row"><div class="av">${av ? Dolls.svg(av, true) : '<span>기본</span>'}</div>
-      <div><b>내 캐릭터: ${av ? av.name : '기본'}</b><span class="muted">${av ? `고유 효과: ${av.fxName} · 12종 게임 적용` : '장착 시 12종 게임에 고유 효과 적용'}</span></div><button id="avPick">바꾸기</button></div>
+      <div><b>${av ? av.name : '기본 캐릭터'}</b><span class="muted">${av ? av.fxName : '인형뽑기에서 획득'}</span></div><button id="avPick">바꾸기</button></div>
     <div class="av-list hidden" id="avList">${owned.length
       ? `<button data-av="" class="${av ? '' : 'on'}"><span>기본</span></button>` + owned.map(p => `<button data-av="${p.id}" class="${av && av.id === p.id ? 'on' : ''}">${Dolls.svg(p, true)}<span>${p.name}</span></button>`).join('')
-      : `<p>인형뽑기에서 인형을 뽑으면 캐릭터로 쓸 수 있어요.</p><button class="btn" id="avGo">인형뽑기 하러 가기</button>`}</div>`;
+      : `<button class="btn" id="avGo">인형뽑기</button>`}</div>`;
 }
 
 const DOCK = ['cal', 'light', 'web', 'settings'];
