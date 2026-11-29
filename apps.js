@@ -319,7 +319,7 @@ const APPS = {
       const apply = (a, o, c) => ({ '+': a + c, '−': a - c, '×': a * c, '÷': c === 0 ? NaN : a / c }[o]);
       const out = () => {
         const n = Number(cur);
-        $('cOut').textContent = cur === 'err' ? '0으로 나눌 수 없어요' : cur === '8848' ? 'chovy' : cur === '1557' ? '티~원' : (cur.endsWith('.') ? cur : String(Math.round(n * 1e9) / 1e9));
+        $('cOut').textContent = cur === 'err' ? '0으로 나눌 수 없어요' : (cur === '8884' || cur === '8848') ? 'Chovy' : cur === '1557' ? '티~원' : (cur.endsWith('.') ? cur : String(Math.round(n * 1e9) / 1e9));
         $('cOp').textContent = acc !== null && op ? `${Math.round(acc * 1e9) / 1e9} ${op}` : '';
       };
       b.querySelectorAll('.calc button').forEach(btn => {
