@@ -403,6 +403,12 @@ const APPS = {
         activeYtSong = { ...song, videoId: vid };
         draw();
       };
+      const playRandom = () => {
+        const pl = playable();
+        if (!pl.length) return;
+        const pool = activeYtSong && pl.length > 1 ? pl.filter(x => x.id !== activeYtSong.id) : pl;
+        playYt(pool[Math.floor(Math.random() * pool.length)]);
+      };
       const stepYt = (dir) => {
         const pl = playable();
         if (!pl.length) return;
@@ -438,22 +444,23 @@ const APPS = {
             <div class="yt-bar">
               <div class="now-info">
                 <div class="now-title"><span class="eq"><i></i><i></i><i></i></span><b>${esc(activeYtSong.title)}</b></div>
-                <span class="muted-w">${esc(activeYtSong.artist || 'YouTube 풀곡')}</span>
+                ${activeYtSong.artist ? `<span class="muted-w">${esc(activeYtSong.artist)}</span>` : ''}
               </div>
               <div class="now-ctrls">
                 <button id="mPrev" title="이전 곡">⏮</button>
+                <button id="mShuffle" title="랜덤 재생">🔀</button>
                 <button id="mNext" title="다음 곡">⏭</button>
-                <button id="mCloseYt" title="플레이어 닫기">✕</button>
+                <button id="mCloseYt" title="닫기">✕</button>
               </div>
             </div>
           </div>`;
         } else if (playingNoise) {
           topHtml = `<div class="now"><span class="eq"><i></i><i></i><i></i></span><span>${playingNoise.name}</span><button id="mStop">■ 정지</button></div>`;
         } else {
-          const first = playable()[0];
+          const hasSongs = playable().length > 0;
           topHtml = `<div class="now">
-            <span class="muted-w">${first ? '추천곡 풀버전 바로 재생 가능' : '재생 중인 곡 없음'}</span>
-            ${first ? '<button id="mQuickPlay">▶ 첫 곡 재생</button>' : ''}
+            <span class="muted-w">${hasSongs ? '재생 대기 중' : '재생 중인 소리 없음'}</span>
+            ${hasSongs ? '<button id="mQuickPlay">🔀 랜덤 재생</button>' : ''}
           </div>`;
         }
 
@@ -463,10 +470,11 @@ const APPS = {
           <div id="mBody"></div>`;
 
         if ($('mPrev')) $('mPrev').onclick = () => stepYt(-1);
+        if ($('mShuffle')) $('mShuffle').onclick = () => playRandom();
         if ($('mNext')) $('mNext').onclick = () => stepYt(1);
         if ($('mCloseYt')) $('mCloseYt').onclick = () => { activeYtSong = null; draw(); };
         if ($('mStop')) $('mStop').onclick = () => { Sound.stopNoise(); draw(); };
-        if ($('mQuickPlay')) $('mQuickPlay').onclick = () => playYt(playable()[0]);
+        if ($('mQuickPlay')) $('mQuickPlay').onclick = () => playRandom();
         if ($('mVol')) $('mVol').oninput = (e) => Sound.setVolume(Number(e.target.value));
 
         b.querySelectorAll('#mTabs button').forEach(x => {
@@ -476,8 +484,7 @@ const APPS = {
 
         const body = $('mBody');
         if (tab === 'noise') {
-          body.innerHTML = `<p class="hint">공부하거나 잠들 때 틀어 두세요. 한 번 더 누르면 멈춰요.</p>
-            <div class="noise-grid">${Object.entries(Sound.KINDS).map(([k, v]) => `<button class="noise${Sound.playing === k ? ' on' : ''}" data-n="${k}"><b>${v.name}</b><span>${v.desc}</span></button>`).join('')}</div>`;
+          body.innerHTML = `<div class="noise-grid">${Object.entries(Sound.KINDS).map(([k, v]) => `<button class="noise${Sound.playing === k ? ' on' : ''}" data-n="${k}"><b>${v.name}</b><span>${v.desc}</span></button>`).join('')}</div>`;
           body.querySelectorAll('.noise').forEach(btn => {
             btn.onclick = () => {
               activeYtSong = null;
@@ -490,22 +497,20 @@ const APPS = {
           const activeId = activeYtSong ? activeYtSong.id : null;
           body.innerHTML = `
             <div class="rec-toggle-row">
-              <p class="hint" style="margin:0 !important">탭하면 바로 유튜브 풀곡 재생 · 추천하면 자동 등록</p>
+              <span class="rec-label">플레이리스트</span>
               <button class="rec-add-btn" id="mAddBtn">${openForm ? '닫기' : '+ 곡 추천'}</button>
             </div>
             ${openForm ? `<div class="rec-panel">
-              <label class="field">유튜브 링크 (붙여넣으면 제목·가수 자동 입력!)
-                <input id="rUrl" maxlength="180" placeholder="https://youtu.be/... 또는 YouTube Music 링크" autocomplete="off">
+              <label class="field">유튜브 링크 <a class="yt-find-link" id="rFindYt" href="https://www.youtube.com/" target="_blank" rel="noopener">YouTube ↗</a>
+                <input id="rUrl" maxlength="180" placeholder="링크 붙여넣기 (자동 입력)" autocomplete="off">
               </label>
               <p class="yt-auto-msg hidden" id="rAutoMsg"></p>
-              <label class="field">노래 제목 <a class="yt-find-link" id="rFindYt" href="https://www.youtube.com/" target="_blank" rel="noopener">YouTube에서 찾기 ↗</a>
-                <input id="rTitle" maxlength="60" placeholder="링크 넣으면 자동 입력 · 직접 적어도 돼요" autocomplete="off">
-              </label>
-              <label class="field">가수 / 채널<input id="rArtist" maxlength="40" placeholder="예: 비비" autocomplete="off"></label>
-              <label class="field">추천 한마디 (선택)<input id="rNote" maxlength="100" placeholder="이 노래가 좋은 이유"></label>
+              <label class="field">곡명<input id="rTitle" maxlength="60" placeholder="직접 입력 가능" autocomplete="off"></label>
+              <label class="field">가수<input id="rArtist" maxlength="40" placeholder="예: 비비" autocomplete="off"></label>
+              <label class="field">한마디<input id="rNote" maxlength="100" placeholder="선택" autocomplete="off"></label>
               <input id="rTrap" class="trap" tabindex="-1" autocomplete="off" aria-hidden="true">
               <p class="err" id="rErr"></p>
-              <button class="btn" id="rSend">추천곡 바로 올리기</button>
+              <button class="btn" id="rSend">등록</button>
             </div>` : ''}
             ${list.length ? `<div class="song-list">${list.map((m, idx) => {
               const sid = m.id || ('s' + idx);
@@ -515,18 +520,16 @@ const APPS = {
               return `<div class="song-card${isOn ? ' playing' : ''}" data-sid="${esc(sid)}" data-idx="${idx}" role="button" tabindex="0">
                 <div class="song-art-wrap">
                   ${thumb ? `<img class="song-art" src="${thumb}" alt="" loading="lazy">` : '<div class="song-art ph">♪</div>'}
-                  <span class="song-play-ic">${vid ? '▶' : '↗'}</span>
+                  <span class="song-play-ic">${isOn ? '■' : (vid ? '▶' : '↗')}</span>
                 </div>
                 <div class="song-meta">
                   <b>${esc(m.title)}</b>
-                  <span class="song-sub">${esc(m.artist || '추천곡')}</span>
+                  ${m.artist ? `<span class="song-sub">${esc(m.artist)}</span>` : ''}
                   ${m.note ? `<span class="song-note">"${esc(m.note)}"</span>` : ''}
                 </div>
-                ${vid
-                  ? `<span class="song-pill${isOn ? ' on' : ''}">${isOn ? '재생 중' : '▶ 풀곡'}</span>`
-                  : `<a class="song-yt" href="${ytSearchUrl(m.title, m.artist)}" target="_blank" rel="noopener">YT ↗</a>`}
+                ${isOn ? '<span class="eq song-eq"><i></i><i></i><i></i></span>' : (!vid ? `<a class="song-yt" href="${ytSearchUrl(m.title, m.artist)}" target="_blank" rel="noopener">↗</a>` : '')}
               </div>`;
-            }).join('')}</div>` : `<div class="soon" style="padding:28px 10px"><p>아직 추천곡이 없어요</p><p class="muted">유튜브 링크를 붙여넣으면 플레이리스트에 바로 올라가고 풀곡으로 재생돼요!</p></div>`}`;
+            }).join('')}</div>` : `<div class="soon" style="padding:24px 10px"><p>추천곡이 아직 없어요</p></div>`}`;
 
           $('mAddBtn').onclick = () => { showForm = !openForm; draw(); };
 
@@ -535,6 +538,7 @@ const APPS = {
               const song = list[Number(card.dataset.idx)];
               if (!song) return;
               if (!song.id) song.id = card.dataset.sid;
+              if (activeYtSong && activeYtSong.id === song.id) { activeYtSong = null; draw(); return; }
               playYt(song);
             };
             card.onclick = (e) => { if (e.target.closest('.song-yt')) return; run(); };
@@ -597,7 +601,7 @@ const APPS = {
                 if (parseYtId(added.videoId)) playYt(added);
                 else draw();
               } catch (e) {
-                $('rSend').disabled = false; $('rSend').textContent = '추천곡 바로 올리기';
+                $('rSend').disabled = false; $('rSend').textContent = '등록';
                 $('rErr').innerHTML = e.code === 'slow' ? '조금 뒤에 다시 보내 주세요. (1분에 한 번)' : '지금은 서버에 연결할 수 없어요. <button class="link" id="rMail">메일로 보내기</button>';
                 if ($('rMail')) $('rMail').onclick = () => openApp('mail');
               }
