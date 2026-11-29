@@ -226,6 +226,8 @@ const APPS = {
           <div class="seg" id="thSeg"><button data-t="auto">자동</button><button data-t="light">라이트</button><button data-t="dark">다크</button></div></div>
         <div class="row"><div>효과음</div>
           <button class="switch${Sound.sfxOn ? ' on' : ''}" id="sfxSw" role="switch" aria-checked="${Sound.sfxOn}" aria-label="효과음"><i></i></button></div>
+        <div class="row"><div>게임 배경음악</div>
+          <button class="switch${Sound.bgmOn ? ' on' : ''}" id="bgmSw" role="switch" aria-checked="${Sound.bgmOn}" aria-label="게임 배경음악"><i></i></button></div>
         <div class="row"><div>무중력<br><span class="muted">홈 아이콘 자유 이동</span></div>
           <button class="switch${ZeroG.on ? ' on' : ''}" id="zgSw" role="switch" aria-checked="${ZeroG.on}" aria-label="무중력"><i></i></button></div>
         <div class="row"><div>소리 상태<br><span class="muted" id="sndState">${Sound.status()}</span></div><button id="sndTest">테스트</button></div>
@@ -242,6 +244,7 @@ const APPS = {
       th();
       $('sndTest').onclick = () => { Sound.test(); setTimeout(() => { $('sndState').textContent = Sound.status() + (Sound.lastError ? ' · ' + Sound.lastError : ''); }, 400); };
       $('sfxSw').onclick = () => { Sound.setSfx(!Sound.sfxOn); $('sfxSw').classList.toggle('on', Sound.sfxOn); $('sfxSw').setAttribute('aria-checked', Sound.sfxOn); Sound.sfx('coin'); };
+      $('bgmSw').onclick = () => { Sound.setBgm(!Sound.bgmOn); $('bgmSw').classList.toggle('on', Sound.bgmOn); $('bgmSw').setAttribute('aria-checked', Sound.bgmOn); Sound.sfx('tap'); };
       $('zgSw').onclick = () => { ZeroG.set(!ZeroG.on); $('zgSw').classList.toggle('on', ZeroG.on); $('zgSw').setAttribute('aria-checked', ZeroG.on); toast(ZeroG.on ? '무중력 ON' : '무중력 OFF'); };
       confirmBtn($('relock'), '잠그기', () => { store.del(KEY_UNLOCKED); store.del(KEY_FAILS); renderLock(); currentApp = null; show('lock'); });
       confirmBtn($('wipe'), '초기화', () => { Mini.GAMES.forEach(g => store.del('yd.best.' + g.id)); toast('초기화됨'); APPS.settings.render(b); });

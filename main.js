@@ -111,6 +111,7 @@ function startClimb(mode, fromCheckpoint) {
   gameMode = mode;
   $('gameOverlay').classList.add('hidden');
   show('game');
+  if (typeof Sound !== 'undefined' && Sound.bgmStart) Sound.bgmStart('heaven');
   requestAnimationFrame(() => Climb.start(onClimbEnd, { fromCheckpoint }));
   altLoop();
 }
@@ -119,6 +120,7 @@ function altLoop() {
   const a = Climb.altitude();
   $('gameAlt').textContent = a.toLocaleString() + 'm';
   $('gameProg').style.height = (a / 8848 * 100) + '%';
+  if (typeof Sound !== 'undefined' && Sound.bgmIntensity) Sound.bgmIntensity(Math.min(1, a / 7200));
   requestAnimationFrame(altLoop);
 }
 function climbOverlay(html, buttons) {
@@ -132,6 +134,7 @@ function climbOverlay(html, buttons) {
   o.classList.remove('hidden');
 }
 function onClimbEnd(result, alt, cause) {
+  if (typeof Sound !== 'undefined' && Sound.bgmStop) Sound.bgmStop(true);
   const prevBest = Mini.best('climb'), isNew = Mini.record('climb', alt);
   const coinsGot = Mini.medal('climb', alt);
   if (coinsGot) Mini.addCoins(coinsGot);
@@ -153,8 +156,26 @@ function onClimbEnd(result, alt, cause) {
   const line = Mini.taunt('climb', alt, prevBest, isNew, { cause, lock: gameMode === 'lock' });
   climbOverlay(`<h2>추락!</h2>${Mini.tauntHtml(line)}<p>${alt.toLocaleString()}m 에서 멈췄어요</p>${left}${coinHtml}`, btns);
 }
-function leaveClimb(to) { Climb.stop(); Climb.resetCheckpoint(); if (to === 'games') openApp('game'); else show(to); }
+function leaveClimb(to) { if (typeof Sound !== 'undefined' && Sound.bgmStop) Sound.bgmStop(false); Climb.stop(); Climb.resetCheckpoint(); if (to === 'games') openApp('game'); else show(to); }
 $('gameQuit').onclick = () => leaveClimb(gameMode === 'lock' ? 'lock' : 'games');
+
+// 게임 상단 BGM 음소거 토글 버튼 동기화
+function syncBgmBtns() {
+  const on = typeof Sound !== 'undefined' && Sound.bgmOn;
+  ['gameBgm', 'miniBgm'].forEach(id => {
+    const el = $(id);
+    if (!el) return;
+    el.textContent = on ? '♪' : '♪×';
+    el.classList.toggle('off', !on);
+    el.setAttribute('aria-pressed', String(on));
+  });
+}
+['gameBgm', 'miniBgm'].forEach(id => {
+  const el = $(id);
+  if (el) el.onclick = () => { Sound.setBgm(!Sound.bgmOn); syncBgmBtns(); toast(Sound.bgmOn ? 'BGM ON' : 'BGM OFF'); };
+});
+if (typeof Sound !== 'undefined' && Sound.onBgmChange) Sound.onBgmChange(syncBgmBtns);
+syncBgmBtns();
 
 // 게임 목록에서 고른 게임 실행
 function playGame(id) {

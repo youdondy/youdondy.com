@@ -236,6 +236,13 @@ const Mini = (() => {
     overlay(`<h2>${def.name}</h2><p class="how">${def.how}</p>${extra}<p>최고 기록 ${fmt(def, b)}</p>${medalHtml(medal(def.id, b))}
       <p class="muted-l">메달 기준: 동 ${def.medals[0]} · 은 ${def.medals[1]} · 금 ${def.medals[2]}${def.unit}</p>`, btns);
   }
+  const BGM_GROUP = {
+    climb: 'heaven', orbit: 'heaven', stairs: 'heaven', bounce: 'heaven', chop: 'heaven', rope: 'heaven', snake: 'heaven', drill: 'heaven', curl: 'heaven', hop: 'heaven', flip: 'heaven',
+    dodge: 'action', bullet: 'action', stars: 'action', mole: 'action', target: 'action', arrow: 'action', react: 'action', brick: 'action',
+    crane: 'puzzle', planet: 'puzzle', bubble: 'puzzle', stack: 'puzzle', match: 'puzzle', memory: 'puzzle', maze: 'puzzle',
+    beat: null, // 리듬 게임은 자체 멜로디 유지
+  };
+  let runT = 0;
   function begin() {
     if (def.cost && !spend(def.cost)) {
       overlay(`<h2>코인이 없어요</h2><p>코인은 매일 ${DAILY}개씩 들어오고,<br>다른 게임에서 메달을 따면 그만큼 받아요.<br>(동 1 · 은 2 · 금 3)</p>`, [['게임 목록으로', exit], ['돌아가기', readyScreen, true]]);
@@ -247,8 +254,11 @@ const Mini = (() => {
     if (def.tilt && window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') DeviceOrientationEvent.requestPermission().catch(() => {});
     resize();
     fxReset();
+    runT = 0;
     game = def.create(api);
     phase = 'run';
+    const th = def.id in BGM_GROUP ? BGM_GROUP[def.id] : 'action';
+    if (th && typeof Sound !== 'undefined' && Sound.bgmStart) Sound.bgmStart(th);
     last = performance.now();
     cancelAnimationFrame(raf);
     raf = requestAnimationFrame(loop);
@@ -256,6 +266,11 @@ const Mini = (() => {
   function loop(t) {
     if (phase !== 'run') return;
     const dt = Math.min((t - last) / 1000, 0.05); last = t;
+    runT += dt;
+    if (typeof Sound !== 'undefined' && Sound.bgmIntensity) {
+      const inten = Math.min(1, (runT / 35) * 0.65 + Math.min(1, FX.combo.n / 8) * 0.55);
+      Sound.bgmIntensity(inten);
+    }
     // 맞는 순간 잠깐 멈춤 / 느린 화면
     if (FX.stop > 0) FX.stop -= dt;
     else game.update(dt * (FX.slowT > 0 ? FX.slow : 1));
@@ -267,6 +282,7 @@ const Mini = (() => {
   function finish(score) {
     if (phase !== 'run') return;
     phase = 'over';
+    if (typeof Sound !== 'undefined' && Sound.bgmStop) Sound.bgmStop(true);
     const b0 = best(def.id), isNew = record(def.id, score), m = medal(def.id, score);
     const line = taunt(def.id, score, b0, isNew);
     if (m) addCoins(m);
@@ -317,7 +333,7 @@ const Mini = (() => {
   }
   const tauntHtml = (s) => `<p class="taunt">${s}</p>`;
 
-  function exit() { phase = 'off'; cancelAnimationFrame(raf); onExit && onExit(); }
+  function exit() { phase = 'off'; cancelAnimationFrame(raf); if (typeof Sound !== 'undefined' && Sound.bgmStop) Sound.bgmStop(false); onExit && onExit(); }
 
   const api = {
     get W() { return W; }, get H() { return H; },
@@ -325,7 +341,7 @@ const Mini = (() => {
     rect, rrect, box, circle, ellipse, poly, text, hero, heroNote, end: finish,
     score: (s) => { $('miniScore').textContent = s; },
     // 결과 화면을 게임이 직접 그릴 때 (인형뽑기)
-    popup: (html, buttons) => { phase = 'over'; setTimeout(() => overlay(html, buttons), 350); },
+    popup: (html, buttons) => { phase = 'over'; if (typeof Sound !== 'undefined' && Sound.bgmStop) Sound.bgmStop(true); setTimeout(() => overlay(html, buttons), 350); },
     again: () => begin(), ready: () => readyScreen(), exit: () => exit(),
     coins, addCoins, record: (sc) => record(def.id, sc), taunt, tauntHtml: (t) => tauntHtml(t), medalHtml,
   };
