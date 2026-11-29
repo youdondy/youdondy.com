@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>youdondy</title>
+<meta name="description" content="youdondy의 폰. 정상까지 올라가야 열립니다.">
+<meta name="theme-color" content="#f6f5f0">
+<!-- 외부 폰트: 버전을 고정하고, 파일이 바뀌면 브라우저가 거부하도록 무결성 해시를 건다 -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css" integrity="sha384-55uQGdclWjXwWY0yHikdtcfcat9pPBqMBCVFIeWjRhvPPUYbpJLhIJegzTcFoh/A" crossorigin="anonymous">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" integrity="sha384-SN6A48CJQjx946+DRb8wsoifC4a8ur9ZS6R+HCTgnBHOKCa6GLXAR3Qn8d1jztxg" crossorigin="anonymous">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="site">
+  <!-- PC 전용 동적 스크롤 포트폴리오 (오른쪽 스마트폰 sticky 추종) -->
+  <div class="story" id="story">
+    <nav class="pc-nav" aria-label="포트폴리오 섹션">
+      <a class="ph-brand" href="#sec-hero">
+        <span class="mark">Y</span>
+        <span class="ph-domain">youdondy</span>
+      </a>
+      <div class="pc-nav-links" id="pcNavLinks">
+        <a href="#sec-about">About</a>
+        <a href="#sec-projects">Projects</a>
+        <a href="#sec-experience">Experience</a>
+        <a href="#sec-stack">Stack</a>
+        <a href="#sec-contact">Contact</a>
+      </div>
+      <div class="ph-tools">
+        <button type="button" class="theme-pill" id="pcThemeBtn" aria-label="화면 모드 전환" title="라이트/다크 전환">☾</button>
+      </div>
+      <div class="pc-scroll-bar" aria-hidden="true"><i id="pcScrollProg"></i></div>
+    </nav>
+
+    <!-- 00. 히어로 -->
+    <section class="chap chap-hero rv" id="sec-hero">
+      <div class="hero-top">
+        <span class="chap-k">PORTFOLIO</span>
+        <span class="hero-dot" id="pfStatus">ARCHIVE</span>
+      </div>
+      <h1 id="pfName">youdondy</h1>
+      <p class="hero-role" id="pfRole"></p>
+      <dl class="hero-meta" id="pfMeta"></dl>
+      <a class="scroll-cue" href="#sec-about">↓ Scroll</a>
+    </section>
+
+    <!-- 01. About -->
+    <section class="chap rv" id="sec-about">
+      <div class="chap-head">
+        <span class="chap-num">01</span>
+        <div>
+          <span class="chap-k">ABOUT</span>
+          <h2>소개</h2>
+        </div>
+      </div>
+      <div id="pfAbout"></div>
+    </section>
+
+    <!-- 02. Projects -->
+    <section class="chap rv" id="sec-projects">
+      <div class="chap-head">
+        <span class="chap-num">02</span>
+        <div>
+          <span class="chap-k">SELECTED WORK</span>
+          <h2>프로젝트 <span class="chap-cnt" id="pfProjCount">0</span></h2>
+        </div>
+      </div>
+      <div id="pfProjects"></div>
+    </section>
+
+    <!-- 03. Experience -->
+    <section class="chap rv" id="sec-experience">
+      <div class="chap-head">
+        <span class="chap-num">03</span>
+        <div>
+          <span class="chap-k">EXPERIENCE</span>
+          <h2>경력 · 활동</h2>
+        </div>
+      </div>
+      <div id="pfExp"></div>
+    </section>
+
+    <!-- 04. Stack -->
+    <section class="chap rv" id="sec-stack">
+      <div class="chap-head">
+        <span class="chap-num">04</span>
+        <div>
+          <span class="chap-k">SKILLS &amp; TOOLS</span>
+          <h2>기술 · 도구</h2>
+        </div>
+      </div>
+      <div id="pfStack"></div>
+    </section>
+
+    <!-- 05. Contact -->
+    <section class="chap chap-end rv" id="sec-contact">
+      <div class="chap-head">
+        <span class="chap-num">05</span>
+        <div>
+          <span class="chap-k">CONTACT</span>
+          <h2>연락 · 링크</h2>
+        </div>
+      </div>
+      <ul class="rows" id="pfContact"></ul>
+      <footer class="ph-foot">
+        <span id="pfCopy">© 2026 youdondy</span>
+        <a class="foot-top" href="#sec-hero">↑ 맨 위로</a>
+      </footer>
+    </section>
+  </div>
+  <div class="stage">
+<div class="phone" id="phone">
+
+  <!-- 잠금화면 -->
+  <section class="screen lock" id="lock">
+    <div class="lock-time" id="lockTime">9:41</div>
+    <div class="lock-date" id="lockDate"></div>
+    <div class="lock-art" id="lockArt" aria-hidden="true"></div>
+    <button class="lock-start" id="lockStart">▲ 탭해서 등반 시작</button>
+    <button class="lock-pin" id="lockPinBtn">비밀번호로 열기</button>
+  </section>
+
+  <!-- 비밀번호 키패드 -->
+  <section class="screen pin hidden" id="pin">
+    <p class="pin-title">비밀번호 4자리</p>
+    <div class="pin-dots" id="pinDots"><i></i><i></i><i></i><i></i></div>
+    <p class="pin-msg" id="pinMsg">정상에서 받은 번호를 입력하세요</p>
+    <div class="pin-pad" id="pinPad"></div>
+    <button class="pin-back" id="pinBack">◀ 잠금화면으로</button>
+  </section>
+
+  <!-- 등반 게임 (8848) -->
+  <section class="screen game hidden" id="game">
+    <canvas id="climb"></canvas>
+    <div class="game-ui">
+      <div class="game-alt" id="gameAlt">0m</div>
+      <button class="game-quit" id="gameQuit" title="그만하기 (Esc)">✕</button>
+    </div>
+    <div class="game-progress"><i id="gameProg"></i></div>
+    <div class="game-overlay hidden" id="gameOverlay"></div>
+  </section>
+
+  <!-- 미니게임 -->
+  <section class="screen game hidden" id="mini">
+    <canvas id="miniCanvas"></canvas>
+    <div class="game-ui">
+      <div class="game-alt" id="miniScore">0</div>
+      <button class="game-quit" id="miniQuit" title="그만하기 (Esc)">✕</button>
+    </div>
+    <div class="game-overlay hidden" id="miniOverlay"></div>
+  </section>
+
+  <!-- 홈 -->
+  <section class="screen home hidden" id="home">
+    <div class="status"><span class="status-time">9:41</span><button type="button" class="status-bat" title="배터리 눌러서 충전하기">▮▮▮ 87%</button></div>
+    <div class="widgets" id="widgets"></div>
+    <div class="grid" id="appGrid"></div>
+    <div class="home-pet" id="homePet" role="button" tabindex="0" aria-label="홈 인형 펫"></div>
+    <div class="dock" id="dock"></div>
+  </section>
+
+  <!-- 앱 창 -->
+  <section class="screen app hidden" id="app">
+    <div class="status"><span class="status-time">9:41</span><button type="button" class="status-bat" title="배터리 눌러서 충전하기">▮▮▮ 87%</button></div>
+    <header class="app-bar"><button id="appBack" title="뒤로 (Esc)">◀</button><span id="appTitle"></span></header>
+    <div class="app-body" id="appBody"></div>
+  </section>
+
+  <div class="home-bar" id="homeBar" title="홈으로 (Esc)"></div>
+  <div class="toast hidden" id="toast"></div>
+  <div class="notice" id="notice" role="status"></div>
+</div>
+  </div>
+</main>
+<script src="icons.js"></script>
+<script src="sounds.js"></script>
+<script src="climb.js"></script>
+<script src="games.js"></script>
+<script src="games2.js"></script>
+<script src="games3.js"></script>
+<script src="planets.js"></script>
+<script src="games5.js"></script>
+<script src="games6.js"></script>
+<script src="games7.js"></script>
+<script src="crane.js"></script>
+<script src="main.js"></script>
+<script src="portfolio.js"></script>
+<script src="food.js"></script>
+<script src="chat.js"></script>
+<script src="weatherart.js"></script>
+<script src="apps.js"></script>
+<script src="extras.js"></script>
+<script src="story.js"></script>
+</body>
+</html>
