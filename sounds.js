@@ -24,8 +24,16 @@ const Sound = (() => {
     a.resume().then(() => { if (a.state === 'running') fn(a); else if (fallback) fallback(); })
       .catch(e => { lastError = String(e); if (fallback) fallback(); });
   }
-  const unlock = () => { const a = ctx(); if (a && a.state !== 'running') a.resume().catch(() => {}); };
-  ['click', 'touchend', 'keydown'].forEach(ev => document.addEventListener(ev, unlock, { capture: true, passive: true }));
+  const unlock = () => {
+    const a = ctx();
+    if (!a) return;
+    if (a.state !== 'running') {
+      a.resume().then(() => { if (bgmWanted && !bgmTheme && !bgmBlocked()) bgmStart(bgmWanted); }).catch(() => {});
+    } else if (bgmWanted && !bgmTheme && !bgmBlocked()) {
+      bgmStart(bgmWanted);
+    }
+  };
+  ['pointerdown', 'click', 'touchend', 'keydown'].forEach(ev => document.addEventListener(ev, unlock, { capture: true, passive: true }));
 
   /* ---------- 재료: 잡음 버퍼, 삐 소리, 짧은 잡음 조각 (어느 소리 장치에서든 쓸 수 있게 a, out을 받는다) ---------- */
   function noiseBuf(a, type) {
@@ -190,103 +198,118 @@ const Sound = (() => {
   }
 
   /* ---------- 동적(적응형) 4채널 게임 BGM 엔진 (천국 · 액션 · 퍼즐) ----------
-     - 콤보·진행도(intensity: 0~1)에 따라 악기 레이어 추가 + BPM 점진 가속
-     - Web Audio 하드웨어 시계(lookahead)로 모바일에서도 흔들림 없는 리듬 유지
-     - 휴식 소리·유튜브 재생 중이거나 탭 비활성 시 자동 양보 */
+     - 시작 직후부터 리드미컬한 그루브 + 멜로디 재생, 콤보·진행도(intensity: 0~1)에 따라 코드 스탭·아르페지오·필인·BPM 가속
+     - Web Audio 하드웨어 시계(lookahead) + 컴프레서로 폰 스피커에서도 또렷하고 풍성한 음량 유지
+     - 휴식 소리·실제 재생 중인 유튜브가 있거나 탭 비활성 시 자동 양보, 복귀 시 자동 재개 */
   const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
   let bgmOn = true;
   try { bgmOn = localStorage.getItem('yd.bgm') !== 'off'; } catch {}
   let bgmTheme = null, bgmWanted = null, bgmInt = 0, bgmStep = 0, bgmNext = 0, bgmTick = null;
-  let bgmGain = null, bgmFilt = null;
+  let bgmGain = null, bgmFilt = null, bgmComp = null;
   const bgmListeners = new Set();
   const emitBgm = () => bgmListeners.forEach(fn => { try { fn(); } catch {} });
 
-  // 3개 카테고리 테마 (각 4마디 = 64스텝, 16분음표 기준)
+  // 3개 카테고리 테마 (각 4마디 = 64스텝, 16분음표 기준 · 흥겹고 바운스감 있는 리듬)
   const BGM_THEMES = {
-    // 천국: 134→150 BPM, 밝은 신스팝 IV-V-iii-vi (Fmaj7 - G6 - Em7 - Am7)
+    // 천국·아케이드: 138→156 BPM, 경쾌한 퓨처펑크 신스팝 (Fmaj7 - G6 - Em7 - Am7)
     heaven: {
-      bpm: 134, maxBpm: 150, bassWave: 'triangle', leadWave: 'triangle',
+      bpm: 138, maxBpm: 156, bassWave: 'triangle', leadWave: 'triangle',
       chords: [[65, 69, 72, 76], [67, 71, 74, 76], [64, 67, 71, 74], [69, 72, 76, 79]],
       bass: [41, 43, 40, 45],
-      kick:  [1,0,0,0, 0,0,1,0, 1,0,0,0, 0,0,0,0],
-      snare: [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
-      hat:   [0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,1],
+      kick:  [1,0,0,0, 0,0,1,0, 1,0,1,0, 0,0,0,0],
+      snare: [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,1],
+      hat:   [1,0,1,1, 1,0,1,0, 1,0,1,1, 1,0,1,1],
+      stab:  [0,0,1,0, 0,0,0,1, 0,0,1,0, 0,1,0,0],
       melody: [
-        76,0,79,0, 81,0,79,0, 76,0,72,0, 74,0,0,0,
-        74,0,76,0, 79,0,76,0, 74,0,71,0, 72,0,0,0,
-        76,0,79,0, 83,0,79,0, 76,0,74,0, 72,0,74,0,
-        76,0,81,0, 79,0,76,0, 72,0,0,0,  0,0,0,0,
+        76,0,79,81, 0,79,76,0, 72,0,74,76, 0,0,79,0,
+        74,0,76,79, 0,76,74,0, 71,0,72,74, 0,0,76,0,
+        76,0,79,83, 0,81,79,0, 76,0,74,72, 0,74,76,0,
+        81,0,79,76, 0,74,72,0, 76,0,79,0,  81,0,0,0,
       ],
     },
-    // 액션: 146→164 BPM, 드라이빙 신스웨이브 i-VI-III-VII (Am - F - C - G)
+    // 액션·총알피하기: 148→168 BPM, 에너지 넘치는 아케이드 신스웨이브 (Am - F - C - G)
     action: {
-      bpm: 146, maxBpm: 164, bassWave: 'sawtooth', leadWave: 'square',
+      bpm: 148, maxBpm: 168, bassWave: 'sawtooth', leadWave: 'square',
       chords: [[57, 60, 64], [53, 57, 60], [60, 64, 67], [55, 59, 62]],
       bass: [45, 41, 36, 43],
-      kick:  [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,1,0],
-      snare: [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
-      hat:   [1,0,1,0, 1,0,1,0, 1,0,1,0, 1,0,1,1],
+      kick:  [1,0,0,0, 1,0,0,0, 1,0,1,0, 1,0,0,0],
+      snare: [0,0,0,0, 1,0,0,1, 0,0,0,0, 1,0,1,0],
+      hat:   [1,1,1,0, 1,1,1,0, 1,1,1,0, 1,1,1,1],
+      stab:  [0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,0],
       melody: [
-        69,0,72,0, 76,0,72,0, 79,0,76,0, 72,0,76,0,
-        69,0,72,0, 77,0,72,0, 76,0,72,0, 69,0,0,0,
-        72,0,76,0, 79,0,76,0, 84,0,79,0, 76,0,79,0,
-        74,0,79,0, 83,0,79,0, 76,0,74,0, 71,0,0,0,
+        69,0,72,76, 0,72,79,0, 76,0,72,76, 0,79,76,0,
+        69,0,72,77, 0,76,72,0, 74,0,72,69, 0,0,72,0,
+        72,0,76,79, 0,84,79,0, 76,0,79,84, 0,83,79,0,
+        74,0,79,83, 0,79,76,0, 74,0,76,79, 81,0,0,0,
       ],
     },
-    // 퍼즐·가챠: 104→114 BPM, 포근한 Lo-fi 마림바/일렉피아노 (Cmaj9 - Am9 - Fmaj7 - G9)
+    // 퍼즐·인형뽑기: 118→132 BPM, 통통 튀는 마림바·시부야케이 그루브 (Cmaj9 - Am9 - Fmaj7 - G9)
     puzzle: {
-      bpm: 104, maxBpm: 114, bassWave: 'sine', leadWave: 'sine',
+      bpm: 118, maxBpm: 132, bassWave: 'triangle', leadWave: 'triangle',
       chords: [[60, 64, 67, 71], [57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 62, 65]],
       bass: [48, 45, 41, 43],
-      kick:  [1,0,0,0, 0,0,0,0, 0,0,1,0, 0,0,0,0],
+      kick:  [1,0,0,0, 0,0,1,0, 0,0,1,0, 0,0,0,0],
       snare: [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
-      hat:   [0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,0],
+      hat:   [1,0,1,0, 1,0,1,1, 1,0,1,0, 1,0,1,1],
+      stab:  [0,0,1,0, 0,0,0,1, 0,0,1,0, 0,0,1,0],
       melody: [
-        72,0,0,76, 0,0,79,0, 76,0,0,0,  74,0,72,0,
-        76,0,0,79, 0,0,81,0, 79,0,0,0,  76,0,0,0,
-        77,0,0,76, 0,0,72,0, 74,0,0,0,  72,0,69,0,
-        71,0,0,74, 0,0,76,0, 74,0,0,0,  0,0,0,0,
+        72,0,76,0, 79,0,76,79, 84,0,79,0, 76,0,74,0,
+        76,0,79,0, 81,0,79,76, 79,0,76,0, 72,0,0,0,
+        77,0,76,0, 72,0,74,76, 79,0,76,0, 72,0,69,0,
+        71,0,74,0, 76,0,79,0,  76,0,74,0, 72,0,0,0,
       ],
     },
   };
 
+  const BGM_VOL = 0.62;
   function ensureBgmBus(a) {
     if (bgmGain && bgmFilt) return;
     bgmFilt = a.createBiquadFilter();
     bgmFilt.type = 'lowpass';
-    bgmFilt.frequency.value = 2800;
-    bgmFilt.Q.value = 0.7;
+    bgmFilt.frequency.value = 5200;
+    bgmFilt.Q.value = 0.6;
     bgmGain = a.createGain();
-    bgmGain.gain.value = 0.28;
-    bgmFilt.connect(bgmGain).connect(master);
+    bgmGain.gain.value = BGM_VOL;
+    if (a.createDynamicsCompressor) {
+      bgmComp = a.createDynamicsCompressor();
+      bgmComp.threshold.value = -14;
+      bgmComp.knee.value = 12;
+      bgmComp.ratio.value = 6;
+      bgmComp.attack.value = 0.005;
+      bgmComp.release.value = 0.12;
+      bgmFilt.connect(bgmGain).connect(bgmComp).connect(master);
+    } else {
+      bgmFilt.connect(bgmGain).connect(master);
+    }
   }
   function bgmKick(a, t, soft) {
     const o = a.createOscillator(), g = a.createGain();
     o.type = 'sine';
-    o.frequency.setValueAtTime(soft ? 120 : 152, t);
-    o.frequency.exponentialRampToValueAtTime(42, t + 0.11);
-    g.gain.setValueAtTime(soft ? 0.24 : 0.34, t);
+    o.frequency.setValueAtTime(soft ? 138 : 168, t);
+    o.frequency.exponentialRampToValueAtTime(44, t + 0.1);
+    g.gain.setValueAtTime(soft ? 0.36 : 0.48, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
     o.connect(g).connect(bgmFilt); o.start(t); o.stop(t + 0.14);
   }
   function bgmSnare(a, t, soft) {
-    burst(a, bgmFilt, t, soft ? 0.055 : 0.085, soft ? 2200 : 1650, soft ? 0.09 : 0.18);
-    if (!soft) beep(a, bgmFilt, t, 195, 110, 0.055, 'triangle', 0.09);
+    burst(a, bgmFilt, t, soft ? 0.06 : 0.09, soft ? 2600 : 1900, soft ? 0.18 : 0.3);
+    beep(a, bgmFilt, t, soft ? 240 : 210, 115, 0.055, 'triangle', soft ? 0.1 : 0.16);
   }
   function bgmHat(a, t, accent) {
-    burst(a, bgmFilt, t, accent ? 0.045 : 0.025, 7600, accent ? 0.065 : 0.038);
+    burst(a, bgmFilt, t, accent ? 0.055 : 0.025, 8200, accent ? 0.11 : 0.06);
   }
   function bgmNote(a, t, midi, dur, wave, volNote) {
     const o = a.createOscillator(), g = a.createGain();
     o.type = wave;
     o.frequency.setValueAtTime(mtof(midi), t);
     g.gain.setValueAtTime(0.0005, t);
-    g.gain.linearRampToValueAtTime(volNote, t + 0.008);
+    g.gain.linearRampToValueAtTime(volNote, t + 0.007);
     g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
     o.connect(g).connect(bgmFilt); o.start(t); o.stop(t + dur + 0.02);
   }
   function bgmBlocked() {
-    return !bgmOn || document.hidden || !!playing || (typeof activeYtSong !== 'undefined' && !!activeYtSong);
+    const ytActive = typeof window !== 'undefined' && !!window.ytIsPlaying;
+    return !bgmOn || document.hidden || !!playing || ytActive;
   }
   function bgmStepPlay(a, t) {
     const th = BGM_THEMES[bgmTheme];
@@ -294,49 +317,72 @@ const Sound = (() => {
     const s = bgmStep % 64, beat = s % 16, bar = Math.floor(s / 16);
     const stepDur = 60 / (th.bpm + (th.maxBpm - th.bpm) * bgmInt) / 4;
     const isPuzzle = bgmTheme === 'puzzle';
+    const isAction = bgmTheme === 'action';
 
-    // Layer 0 (항상): 킥 + 베이스 + 잔잔한 하이햇
+    // Layer 0 (0초부터 즉시!): 펀치 킥 + 스네어 + 리듬 하이햇 + 바운스 베이스 + 메인 리드 멜로디
     if (th.kick[beat]) bgmKick(a, t, isPuzzle);
-    if (th.hat[beat]) bgmHat(a, t, beat === 15);
+    if (th.snare[beat]) bgmSnare(a, t, isPuzzle);
+    if (th.hat[beat]) bgmHat(a, t, beat === 15 || beat === 7);
+
+    // 4마디 끝 드럼 필인 (흥겨운 전환감)
+    if (bar === 3 && (beat === 13 || beat === 14 || beat === 15) && bgmInt >= 0.25) {
+      bgmSnare(a, t, true);
+    }
+
     const root = th.bass[bar];
-    if (bgmTheme === 'action') {
-      if (beat % 2 === 0) bgmNote(a, t, root + (beat % 4 === 2 ? 12 : 0), stepDur * 1.4, th.bassWave, 0.11);
+    if (isAction) {
+      if (beat % 2 === 0) bgmNote(a, t, root + (beat % 4 === 2 ? 12 : 0), stepDur * 1.35, th.bassWave, 0.16);
     } else if (bgmTheme === 'heaven') {
-      if (beat === 0 || beat === 6 || beat === 8 || beat === 14) bgmNote(a, t, root + (beat === 14 ? 12 : 0), stepDur * 2.2, th.bassWave, 0.18);
+      if (beat === 0 || beat === 3 || beat === 6 || beat === 8 || beat === 11 || beat === 14) {
+        const oct = (beat === 6 || beat === 14) ? 12 : 0;
+        bgmNote(a, t, root + oct, stepDur * 1.7, th.bassWave, 0.26);
+      }
     } else {
-      if (beat === 0 || beat === 10) bgmNote(a, t, root, stepDur * 3.2, th.bassWave, 0.18);
-    }
-
-    // Layer 1 (초반 이후 · intensity >= 0.15): 스네어 + 따뜻한 코드 패드
-    if (bgmInt >= 0.15 || s >= 16) {
-      if (th.snare[beat]) bgmSnare(a, t, isPuzzle);
-      if (beat === 0 || (!isPuzzle && beat === 8)) {
-        const ch = th.chords[bar];
-        ch.forEach(n => bgmNote(a, t, n, stepDur * (isPuzzle ? 7.5 : 4.5), 'triangle', isPuzzle ? 0.038 : 0.032));
+      if (beat === 0 || beat === 6 || beat === 10 || beat === 14) {
+        bgmNote(a, t, root + (beat === 14 ? 7 : 0), stepDur * 2.1, th.bassWave, 0.24);
       }
     }
 
-    // Layer 2 (중후반·고콤보 · intensity >= 0.42): 메인 멜로디 & 아르페지오 반짝임
-    if (bgmInt >= 0.42) {
-      const m = th.melody[s];
-      if (m) bgmNote(a, t, m, stepDur * (isPuzzle ? 2.6 : 1.7), th.leadWave, isPuzzle ? 0.085 : (bgmTheme === 'action' ? 0.05 : 0.075));
-      if (bgmInt >= 0.72 && beat % 2 === 1) {
+    // 리드 멜로디: 시작부터 바로 신나게 재생 (플럭 + 하모닉 레이어)
+    const m = th.melody[s];
+    if (m) {
+      const leadVol = isAction ? 0.11 : (isPuzzle ? 0.17 : 0.16);
+      bgmNote(a, t, m, stepDur * (isPuzzle ? 1.8 : 1.55), th.leadWave, leadVol);
+      // 살짝 반짝이는 배음(1옥타브 위 사인)으로 폰 스피커에서도 멜로디가 또렷하게 들림
+      bgmNote(a, t, m + 12, stepDur * 0.9, 'sine', leadVol * 0.38);
+    }
+
+    // Layer 1 (초반 4초 이후 · intensity >= 0.12): 경쾌한 업비트 코드 스탭(짝! 짝! 리듬감)
+    if (bgmInt >= 0.12 || s >= 16) {
+      if (th.stab[beat]) {
         const ch = th.chords[bar];
-        const arp = ch[(beat >> 1) % ch.length] + 12;
-        bgmNote(a, t, arp, stepDur * 1.2, 'sine', 0.04);
+        ch.forEach(n => bgmNote(a, t, n, stepDur * 1.4, 'triangle', isPuzzle ? 0.058 : 0.052));
       }
+    }
+
+    // Layer 2 (고콤보·후반 · intensity >= 0.45): 16분음표 반짝이는 신스 아르페지오
+    if (bgmInt >= 0.45 && beat % 2 === 1) {
+      const ch = th.chords[bar];
+      const arp = ch[(beat >> 1) % ch.length] + 12;
+      bgmNote(a, t, arp, stepDur * 1.1, 'sine', 0.075);
     }
     bgmStep = (bgmStep + 1) % 64;
   }
   function bgmScheduler() {
-    if (!bgmTheme || bgmBlocked()) return;
+    if (!bgmTheme) return;
+    if (bgmBlocked()) {
+      // 재생 중 유튜브·백색소음 등이 켜지면 즉시 일시 양보
+      clearInterval(bgmTick); bgmTick = null; bgmTheme = null;
+      if (ac && bgmGain) bgmGain.gain.setTargetAtTime(0.0001, ac.currentTime, 0.05);
+      emitBgm();
+      return;
+    }
     const a = ctx();
     if (!a || a.state !== 'running') return;
     ensureBgmBus(a);
-    // 강도에 따라 필터를 부드럽게 열어줌
-    const targetFreq = 2300 + bgmInt * 2600;
+    const targetFreq = 4600 + bgmInt * 3200;
     bgmFilt.frequency.setTargetAtTime(targetFreq, a.currentTime, 0.12);
-    bgmGain.gain.setTargetAtTime(0.28, a.currentTime, 0.08);
+    bgmGain.gain.setTargetAtTime(BGM_VOL, a.currentTime, 0.08);
     if (bgmNext < a.currentTime - 0.15) bgmNext = a.currentTime + 0.04;
     const th = BGM_THEMES[bgmTheme];
     while (bgmNext < a.currentTime + 0.11) {
@@ -350,17 +396,17 @@ const Sound = (() => {
     if (!BGM_THEMES[bgmWanted]) bgmWanted = 'heaven';
     if (bgmBlocked()) { bgmTheme = null; emitBgm(); return; }
     bgmTheme = bgmWanted;
-    bgmInt = 0.05;
+    bgmInt = 0.08;
     bgmStep = 0;
     whenReady(a => {
-      if (!bgmTheme) return;
+      if (!bgmTheme || bgmBlocked()) return;
       ensureBgmBus(a);
       bgmFilt.frequency.cancelScheduledValues(a.currentTime);
-      bgmFilt.frequency.setValueAtTime(2400, a.currentTime);
+      bgmFilt.frequency.setValueAtTime(5000, a.currentTime);
       bgmGain.gain.cancelScheduledValues(a.currentTime);
-      bgmGain.gain.setValueAtTime(0.01, a.currentTime);
-      bgmGain.gain.linearRampToValueAtTime(0.28, a.currentTime + 0.25);
-      bgmNext = a.currentTime + 0.05;
+      bgmGain.gain.setValueAtTime(0.02, a.currentTime);
+      bgmGain.gain.linearRampToValueAtTime(BGM_VOL, a.currentTime + 0.18);
+      bgmNext = a.currentTime + 0.04;
       clearInterval(bgmTick);
       bgmTick = setInterval(bgmScheduler, 25);
     });
@@ -370,7 +416,7 @@ const Sound = (() => {
   function bgmStop(dramatic) {
     clearInterval(bgmTick); bgmTick = null;
     bgmTheme = null;
-    if (!dramatic) bgmWanted = null;
+    bgmWanted = null;
     if (ac && bgmGain && bgmFilt) {
       const t = ac.currentTime;
       bgmGain.gain.cancelScheduledValues(t);
@@ -379,10 +425,21 @@ const Sound = (() => {
       if (dramatic) {
         bgmFilt.frequency.cancelScheduledValues(t);
         bgmFilt.frequency.setValueAtTime(bgmFilt.frequency.value, t);
-        bgmFilt.frequency.exponentialRampToValueAtTime(240, t + 0.24);
+        bgmFilt.frequency.exponentialRampToValueAtTime(260, t + 0.24);
       }
     }
     emitBgm();
+  }
+  function syncBgm() {
+    if (bgmBlocked()) {
+      if (bgmTheme) {
+        const keep = bgmWanted;
+        bgmStop(false);
+        bgmWanted = keep;
+      }
+    } else if (bgmWanted && !bgmTheme) {
+      bgmStart(bgmWanted);
+    }
   }
   function setBgm(v) {
     bgmOn = !!v;
@@ -396,7 +453,13 @@ const Sound = (() => {
   }
   if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden && bgmTheme) bgmStop(true);
+      if (document.hidden && bgmTheme) {
+        const keep = bgmWanted;
+        bgmStop(true);
+        bgmWanted = keep;
+      } else if (!document.hidden && bgmWanted && !bgmTheme && !bgmBlocked()) {
+        bgmStart(bgmWanted);
+      }
     });
   }
 
@@ -421,7 +484,7 @@ const Sound = (() => {
 
   return {
     KINDS, noise, stopNoise, track, tone, sfx, status,
-    bgmStart, bgmIntensity, bgmStop, setBgm,
+    bgmStart, bgmIntensity, bgmStop, setBgm, syncBgm,
     onBgmChange: (fn) => { bgmListeners.add(fn); return () => bgmListeners.delete(fn); },
     get bgmOn() { return bgmOn; }, get bgmActive() { return !!bgmTheme; },
     tear: () => play('tear'),            // 메모 찢기는 효과음 설정과 관계없이 난다

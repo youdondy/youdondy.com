@@ -870,6 +870,7 @@ body.dark .song-pill:not(.on), body.dark .song-yt { background: rgba(255,45,85,.
   color: #fff; font-size: 12px; display: flex; align-items: center; justify-content: center;
 }
 .yt-mini-ctrls button:active { transform: scale(.92); }
+.eq.paused i { animation-play-state: paused; opacity: .45; }
 .phone.yt-mini-on .app-body { padding-bottom: 92px; }
 .phone.yt-mini-on #appBody:has(.gtp-log) { padding-bottom: 86px; }
 .phone.yt-mini-home .home-pet { bottom: 170px; }

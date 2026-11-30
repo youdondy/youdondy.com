@@ -46,8 +46,10 @@ function loadWeather() {
   return wxPending;
 }
 
-/* ---------- 추천곡 플레이리스트 (YouTube 풀곡 임베드 · 영구 상주 플레이어) ---------- */
+/* ---------- 추천곡 플레이리스트 (YouTube 풀곡 임베드 · 영구 상주 플레이어 · 자동 다음 곡) ---------- */
 let songListCache = null, songFetching = false, activeYtSong = null, loadedYtId = '', musicRedraw = null;
+let ytPlayerState = -1, ytAutoNextAt = 0;
+window.ytIsPlaying = false;
 function ytSearchUrl(title, artist) {
   return 'https://www.youtube.com/results?search_query=' + encodeURIComponent([title, artist].filter(Boolean).join(' '));
 }
@@ -114,6 +116,61 @@ function syncYtPlayer() {
 }
 window.syncYtPlayer = syncYtPlayer;
 
+function attachYtBridge() {
+  const fr = $('ytFrame');
+  if (!fr || !fr.contentWindow || !loadedYtId) return;
+  const target = 'https://www.youtube-nocookie.com';
+  try {
+    fr.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), target);
+    fr.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'addEventListener', args: ['onStateChange'] }), target);
+  } catch {}
+}
+function syncYtEq() {
+  const paused = ytPlayerState === 2 || ytPlayerState === 0;
+  document.querySelectorAll('#ytDock .eq, #ytMini .eq').forEach(el => el.classList.toggle('paused', paused));
+}
+if ($('ytFrame')) {
+  $('ytFrame').addEventListener('load', () => {
+    if (!loadedYtId) return;
+    attachYtBridge();
+    setTimeout(attachYtBridge, 450);
+    setTimeout(attachYtBridge, 1200);
+  });
+}
+window.addEventListener('message', (e) => {
+  if (e.origin !== 'https://www.youtube-nocookie.com' && e.origin !== 'https://www.youtube.com') return;
+  let d = e.data;
+  if (typeof d === 'string') {
+    try { d = JSON.parse(d); } catch { return; }
+  }
+  if (!d || typeof d !== 'object') return;
+  let st = null;
+  if (d.event === 'onStateChange' && typeof d.info === 'number') st = d.info;
+  else if (d.event === 'infoDelivery' && d.info && typeof d.info.playerState === 'number') st = d.info.playerState;
+  if (st === null) return;
+
+  const prev = ytPlayerState;
+  ytPlayerState = st;
+  window.ytIsPlaying = !!(activeYtSong && (st === 1 || st === 3));
+  if (prev !== st) {
+    syncYtEq();
+    if (typeof Sound !== 'undefined' && Sound.syncBgm) Sound.syncBgm();
+  }
+  // 곡이 끝나면(state === 0) 자동으로 다음 추천곡 재생
+  if (st === 0 && activeYtSong) {
+    const now = Date.now();
+    if (now - ytAutoNextAt < 1500) return;
+    ytAutoNextAt = now;
+    const pl = playableSongs();
+    if (pl.length > 1) {
+      stepYtSong(1);
+    } else if (pl.length === 1) {
+      const fr = $('ytFrame');
+      try { fr.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'playVideo', args: [] }), 'https://www.youtube-nocookie.com'); } catch {}
+    }
+  }
+});
+
 function playYtSong(song) {
   if (!song) return;
   const vid = parseYtId(song.videoId);
@@ -124,13 +181,18 @@ function playYtSong(song) {
   }
   Sound.stopNoise();
   activeYtSong = { ...song, videoId: vid };
+  window.ytIsPlaying = true;
+  ytPlayerState = 3;
   syncYtMeta();
+  syncYtEq();
+  if (typeof Sound !== 'undefined' && Sound.syncBgm) Sound.syncBgm();
   if (loadedYtId !== vid) {
     loadedYtId = vid;
     const fr = $('ytFrame');
     if (fr) {
+      const origin = location.origin && location.origin.startsWith('http') ? '&origin=' + encodeURIComponent(location.origin) : '';
       fr.title = activeYtSong.title || 'YouTube 플레이어';
-      fr.src = `https://www.youtube-nocookie.com/embed/${vid}?autoplay=1&rel=0`;
+      fr.src = `https://www.youtube-nocookie.com/embed/${vid}?autoplay=1&rel=0&enablejsapi=1&playsinline=1${origin}`;
     }
   }
   syncYtPlayer();
@@ -140,12 +202,17 @@ function stopYtSong() {
   if (!activeYtSong && !loadedYtId) return;
   activeYtSong = null;
   loadedYtId = '';
+  ytPlayerState = -1;
+  window.ytIsPlaying = false;
   const fr = $('ytFrame');
   if (fr) fr.src = 'about:blank';
   syncYtMeta();
+  syncYtEq();
   syncYtPlayer();
+  if (typeof Sound !== 'undefined' && Sound.syncBgm) Sound.syncBgm();
   if (currentApp === 'music' && musicRedraw) musicRedraw();
 }
+window.stopYtSong = stopYtSong;
 function playRandomSong() {
   const pl = playableSongs();
   if (!pl.length) return;

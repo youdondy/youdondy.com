@@ -173,7 +173,18 @@ function syncBgmBtns() {
 }
 ['gameBgm', 'miniBgm'].forEach(id => {
   const el = $(id);
-  if (el) el.onclick = () => { Sound.setBgm(!Sound.bgmOn); syncBgmBtns(); toast(Sound.bgmOn ? 'BGM ON' : 'BGM OFF'); };
+  if (el) el.onclick = () => {
+    if (window.ytIsPlaying && typeof window.stopYtSong === 'function') {
+      window.stopYtSong();
+      Sound.setBgm(true);
+      syncBgmBtns();
+      toast('유튜브 정지 · 게임 BGM ON');
+      return;
+    }
+    Sound.setBgm(!Sound.bgmOn);
+    syncBgmBtns();
+    toast(Sound.bgmOn ? 'BGM ON' : 'BGM OFF');
+  };
 });
 if (typeof Sound !== 'undefined' && Sound.onBgmChange) Sound.onBgmChange(syncBgmBtns);
 syncBgmBtns();
