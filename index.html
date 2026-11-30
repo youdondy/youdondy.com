@@ -179,6 +179,37 @@
   </section>
 
   <div class="home-bar" id="homeBar" title="홈으로 (Esc)"></div>
+  <!-- 영구 상주 YouTube 플레이어 (앱 전환·버튼 클릭 시 iframe 재생 끊김 방지) -->
+  <div class="yt-dock off" id="ytDock">
+    <div class="yt-box">
+      <div class="yt-frame-wrap">
+        <iframe class="yt-frame" id="ytFrame" title="YouTube 플레이어" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+      </div>
+      <div class="yt-bar">
+        <div class="now-info">
+          <div class="now-title"><span class="eq"><i></i><i></i><i></i></span><b id="ytDockTitle"></b></div>
+          <span class="muted-w" id="ytDockArtist"></span>
+        </div>
+        <div class="now-ctrls">
+          <button id="ytPrev" title="이전 곡">⏮</button>
+          <button id="ytShuffle" title="랜덤 재생">🔀</button>
+          <button id="ytNext" title="다음 곡">⏭</button>
+          <button id="ytClose" title="정지 · 닫기">✕</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="yt-mini hidden" id="ytMini" role="region" aria-label="재생 중인 음악">
+    <button class="yt-mini-go" id="ytMiniGo" title="음악 앱 열기">
+      <span class="eq"><i></i><i></i><i></i></span>
+      <span class="yt-mini-txt"><b id="ytMiniTitle"></b><small id="ytMiniArtist"></small></span>
+    </button>
+    <div class="yt-mini-ctrls">
+      <button id="ytMiniPrev" title="이전 곡">⏮</button>
+      <button id="ytMiniNext" title="다음 곡">⏭</button>
+      <button id="ytMiniClose" title="정지">✕</button>
+    </div>
+  </div>
   <div class="toast hidden" id="toast"></div>
   <div class="notice" id="notice" role="status"></div>
 </div>

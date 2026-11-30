@@ -46,8 +46,8 @@ function loadWeather() {
   return wxPending;
 }
 
-/* ---------- 추천곡 플레이리스트 (YouTube 풀곡 임베드) ---------- */
-let songListCache = null, songFetching = false, activeYtSong = null;
+/* ---------- 추천곡 플레이리스트 (YouTube 풀곡 임베드 · 영구 상주 플레이어) ---------- */
+let songListCache = null, songFetching = false, activeYtSong = null, loadedYtId = '', musicRedraw = null;
 function ytSearchUrl(title, artist) {
   return 'https://www.youtube.com/results?search_query=' + encodeURIComponent([title, artist].filter(Boolean).join(' '));
 }
@@ -67,6 +67,107 @@ function parseYtId(input) {
     return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : '';
   } catch { return ''; }
 }
+function loadCachedSongs() {
+  if (Array.isArray(songListCache)) return songListCache;
+  try { return JSON.parse(store.get('yd.songsCache') || store.get('yd.songsSent') || '[]'); }
+  catch { return []; }
+}
+function playableSongs() {
+  return loadCachedSongs().filter(s => s && parseYtId(s.videoId));
+}
+function syncYtMeta() {
+  const s = activeYtSong;
+  if ($('ytDockTitle')) $('ytDockTitle').textContent = s ? (s.title || '') : '';
+  if ($('ytDockArtist')) {
+    $('ytDockArtist').textContent = s ? (s.artist || '') : '';
+    $('ytDockArtist').classList.toggle('hidden', !(s && s.artist));
+  }
+  if ($('ytMiniTitle')) $('ytMiniTitle').textContent = s ? (s.title || '') : '';
+  if ($('ytMiniArtist')) {
+    $('ytMiniArtist').textContent = s ? (s.artist || '') : '';
+    $('ytMiniArtist').classList.toggle('hidden', !(s && s.artist));
+  }
+}
+function syncYtPlayer() {
+  const dock = $('ytDock'), mini = $('ytMini'), phone = $('phone'), body = $('appBody');
+  if (!dock || !mini || !phone) return;
+  const hasYt = !!(activeYtSong && parseYtId(activeYtSong.videoId));
+  const inMusic = hasYt && current === 'app' && currentApp === 'music';
+  const showMini = hasYt && (current === 'home' || (current === 'app' && currentApp !== 'music'));
+
+  dock.className = 'yt-dock ' + (!hasYt ? 'off' : (inMusic ? 'show' : 'bg'));
+  if (inMusic && body) {
+    const top = body.offsetTop;
+    const h = dock.offsetHeight;
+    if (top > 0) dock.style.top = top + 'px';
+    if (h > 0) body.style.paddingTop = (h + 4) + 'px';
+    if (!top || !h) requestAnimationFrame(syncYtPlayer);
+  } else {
+    dock.style.top = '';
+    if (body) body.style.paddingTop = '';
+  }
+
+  mini.classList.toggle('hidden', !showMini);
+  mini.classList.toggle('home-pos', showMini && current === 'home');
+  phone.classList.toggle('yt-mini-on', showMini && current === 'app');
+  phone.classList.toggle('yt-mini-home', showMini && current === 'home');
+}
+window.syncYtPlayer = syncYtPlayer;
+
+function playYtSong(song) {
+  if (!song) return;
+  const vid = parseYtId(song.videoId);
+  if (!vid) {
+    toast('유튜브 링크가 없는 곡이라 YouTube 검색으로 열어요');
+    window.open(ytSearchUrl(song.title, song.artist), '_blank', 'noopener');
+    return;
+  }
+  Sound.stopNoise();
+  activeYtSong = { ...song, videoId: vid };
+  syncYtMeta();
+  if (loadedYtId !== vid) {
+    loadedYtId = vid;
+    const fr = $('ytFrame');
+    if (fr) {
+      fr.title = activeYtSong.title || 'YouTube 플레이어';
+      fr.src = `https://www.youtube-nocookie.com/embed/${vid}?autoplay=1&rel=0`;
+    }
+  }
+  syncYtPlayer();
+  if (currentApp === 'music' && musicRedraw) musicRedraw();
+}
+function stopYtSong() {
+  if (!activeYtSong && !loadedYtId) return;
+  activeYtSong = null;
+  loadedYtId = '';
+  const fr = $('ytFrame');
+  if (fr) fr.src = 'about:blank';
+  syncYtMeta();
+  syncYtPlayer();
+  if (currentApp === 'music' && musicRedraw) musicRedraw();
+}
+function playRandomSong() {
+  const pl = playableSongs();
+  if (!pl.length) return;
+  const pool = activeYtSong && pl.length > 1 ? pl.filter(x => x.id !== activeYtSong.id) : pl;
+  playYtSong(pool[Math.floor(Math.random() * pool.length)]);
+}
+function stepYtSong(dir) {
+  const pl = playableSongs();
+  if (!pl.length) return;
+  const curIdx = activeYtSong ? pl.findIndex(x => x.id === activeYtSong.id) : -1;
+  const nextIdx = curIdx < 0 ? 0 : (curIdx + dir + pl.length) % pl.length;
+  playYtSong(pl[nextIdx]);
+}
+if ($('ytPrev')) $('ytPrev').onclick = () => stepYtSong(-1);
+if ($('ytShuffle')) $('ytShuffle').onclick = () => playRandomSong();
+if ($('ytNext')) $('ytNext').onclick = () => stepYtSong(1);
+if ($('ytClose')) $('ytClose').onclick = () => stopYtSong();
+if ($('ytMiniGo')) $('ytMiniGo').onclick = () => openApp('music');
+if ($('ytMiniPrev')) $('ytMiniPrev').onclick = () => stepYtSong(-1);
+if ($('ytMiniNext')) $('ytMiniNext').onclick = () => stepYtSong(1);
+if ($('ytMiniClose')) $('ytMiniClose').onclick = () => stopYtSong();
+window.addEventListener('resize', () => { if (activeYtSong) syncYtPlayer(); });
 
 
 const APPS = {
@@ -377,43 +478,13 @@ const APPS = {
   music: {
     name: '음악', desc: '추천곡 · 휴식 소리', color: '#ff2d55', fg: '#fff',
     svg: ICONS.music,
+    close() { musicRedraw = null; },
     render(b) {
       let tab = this.tab === 'noise' ? 'noise' : 'songs';
       let showForm = false;
       let oembedTimer = null;
 
-      const loadLocal = () => {
-        try { return JSON.parse(store.get('yd.songsCache') || store.get('yd.songsSent') || '[]'); }
-        catch { return []; }
-      };
-      let list = songListCache || loadLocal();
-
-      const playable = () => list.filter(s => s && parseYtId(s.videoId));
-      const playYt = (song) => {
-        if (!song) return;
-        const vid = parseYtId(song.videoId);
-        if (!vid) {
-          toast('유튜브 링크가 없는 곡이라 YouTube 검색으로 열어요');
-          window.open(ytSearchUrl(song.title, song.artist), '_blank', 'noopener');
-          return;
-        }
-        Sound.stopNoise();
-        activeYtSong = { ...song, videoId: vid };
-        draw();
-      };
-      const playRandom = () => {
-        const pl = playable();
-        if (!pl.length) return;
-        const pool = activeYtSong && pl.length > 1 ? pl.filter(x => x.id !== activeYtSong.id) : pl;
-        playYt(pool[Math.floor(Math.random() * pool.length)]);
-      };
-      const stepYt = (dir) => {
-        const pl = playable();
-        if (!pl.length) return;
-        const curIdx = activeYtSong ? pl.findIndex(x => x.id === activeYtSong.id) : -1;
-        const nextIdx = curIdx < 0 ? 0 : (curIdx + dir + pl.length) % pl.length;
-        playYt(pl[nextIdx]);
-      };
+      let list = loadCachedSongs();
 
       const fetchSongs = (force) => {
         if (songFetching && !force) return;
@@ -432,30 +503,14 @@ const APPS = {
 
       const draw = () => {
         const playingNoise = Sound.playing && Sound.KINDS[Sound.playing];
+        const hasYt = !!(activeYtSong && parseYtId(activeYtSong.videoId));
         let topHtml = '';
-        if (activeYtSong && parseYtId(activeYtSong.videoId)) {
-          const vid = parseYtId(activeYtSong.videoId);
-          topHtml = `<div class="yt-box">
-            <div class="yt-frame-wrap">
-              <iframe class="yt-frame" src="https://www.youtube-nocookie.com/embed/${vid}?autoplay=1&rel=0" title="${esc(activeYtSong.title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
-            </div>
-            <div class="yt-bar">
-              <div class="now-info">
-                <div class="now-title"><span class="eq"><i></i><i></i><i></i></span><b>${esc(activeYtSong.title)}</b></div>
-                ${activeYtSong.artist ? `<span class="muted-w">${esc(activeYtSong.artist)}</span>` : ''}
-              </div>
-              <div class="now-ctrls">
-                <button id="mPrev" title="이전 곡">⏮</button>
-                <button id="mShuffle" title="랜덤 재생">🔀</button>
-                <button id="mNext" title="다음 곡">⏭</button>
-                <button id="mCloseYt" title="닫기">✕</button>
-              </div>
-            </div>
-          </div>`;
+        if (hasYt) {
+          topHtml = '';
         } else if (playingNoise) {
           topHtml = `<div class="now"><span class="eq"><i></i><i></i><i></i></span><span>${playingNoise.name}</span><button id="mStop">■ 정지</button></div>`;
         } else {
-          const hasSongs = playable().length > 0;
+          const hasSongs = playableSongs().length > 0;
           topHtml = `<div class="now">
             <span class="muted-w">${hasSongs ? '재생 대기 중' : '재생 중인 소리 없음'}</span>
             ${hasSongs ? '<button id="mQuickPlay">🔀 랜덤 재생</button>' : ''}
@@ -467,12 +522,8 @@ const APPS = {
           <div class="seg big tabs" id="mTabs"><button data-t="songs">추천곡 (${list.length})</button><button data-t="noise">휴식 소리</button></div>
           <div id="mBody"></div>`;
 
-        if ($('mPrev')) $('mPrev').onclick = () => stepYt(-1);
-        if ($('mShuffle')) $('mShuffle').onclick = () => playRandom();
-        if ($('mNext')) $('mNext').onclick = () => stepYt(1);
-        if ($('mCloseYt')) $('mCloseYt').onclick = () => { activeYtSong = null; draw(); };
         if ($('mStop')) $('mStop').onclick = () => { Sound.stopNoise(); draw(); };
-        if ($('mQuickPlay')) $('mQuickPlay').onclick = () => playRandom();
+        if ($('mQuickPlay')) $('mQuickPlay').onclick = () => playRandomSong();
         if ($('mVol')) $('mVol').oninput = (e) => Sound.setVolume(Number(e.target.value));
 
         b.querySelectorAll('#mTabs button').forEach(x => {
@@ -485,7 +536,7 @@ const APPS = {
           body.innerHTML = `<div class="noise-grid">${Object.entries(Sound.KINDS).map(([k, v]) => `<button class="noise${Sound.playing === k ? ' on' : ''}" data-n="${k}"><b>${v.name}</b><span>${v.desc}</span></button>`).join('')}</div>`;
           body.querySelectorAll('.noise').forEach(btn => {
             btn.onclick = () => {
-              activeYtSong = null;
+              stopYtSong();
               if (Sound.playing === btn.dataset.n) Sound.stopNoise(); else Sound.noise(btn.dataset.n);
               draw();
             };
@@ -536,8 +587,8 @@ const APPS = {
               const song = list[Number(card.dataset.idx)];
               if (!song) return;
               if (!song.id) song.id = card.dataset.sid;
-              if (activeYtSong && activeYtSong.id === song.id) { activeYtSong = null; draw(); return; }
-              playYt(song);
+              if (activeYtSong && activeYtSong.id === song.id) { stopYtSong(); return; }
+              playYtSong(song);
             };
             card.onclick = (e) => { if (e.target.closest('.song-yt')) return; run(); };
             card.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); run(); } };
@@ -596,7 +647,7 @@ const APPS = {
                 store.set('yd.songsCache', JSON.stringify(list));
                 showForm = false;
                 toast('플레이리스트에 바로 올라갔어요! 🎵');
-                if (parseYtId(added.videoId)) playYt(added);
+                if (parseYtId(added.videoId)) playYtSong(added);
                 else draw();
               } catch (e) {
                 $('rSend').disabled = false; $('rSend').textContent = '등록';
@@ -606,8 +657,10 @@ const APPS = {
             };
           }
         }
+        syncYtPlayer();
       };
 
+      musicRedraw = draw;
       draw();
       fetchSongs(true);
     },

@@ -16,6 +16,7 @@ function show(name) {
   $('homeBar').classList.toggle('hidden', name === 'lock' || name === 'pin' || (name === 'game' && gameMode === 'lock'));
   if (name === 'lock') renderLock();
   if (name === 'home') { renderHome(); if (window.onHomeShown) onHomeShown(); }
+  if (window.syncYtPlayer) syncYtPlayer();
 }
 
 const store = {
