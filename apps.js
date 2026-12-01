@@ -686,7 +686,10 @@ const APPS = {
           const activeId = activeYtSong ? activeYtSong.id : null;
           body.innerHTML = `
             <div class="rec-toggle-row">
-              <span class="rec-label">플레이리스트</span>
+              <div class="rec-head">
+                <span class="rec-label">함께 채우는 플레이리스트</span>
+                <span class="rec-nudge">요즘 듣는 노래 한 곡 남겨주세요 ♪</span>
+              </div>
               <button class="rec-add-btn" id="mAddBtn">${openForm ? '닫기' : '+ 곡 추천'}</button>
             </div>
             ${openForm ? `<div class="rec-panel">
@@ -718,9 +721,14 @@ const APPS = {
                 </div>
                 ${isOn ? '<span class="eq song-eq"><i></i><i></i><i></i></span>' : (!vid ? `<a class="song-yt" href="${ytSearchUrl(m.title, m.artist)}" target="_blank" rel="noopener">↗</a>` : '')}
               </div>`;
-            }).join('')}</div>` : `<div class="soon" style="padding:24px 10px"><p>추천곡이 아직 없어요</p></div>`}`;
+            }).join('')}</div>${!openForm ? '<button type="button" class="rec-foot-cta" id="mAddFoot">+ 내 최애곡도 한 곡 남기기</button>' : ''}` : `<div class="soon" style="padding:24px 10px"><p>첫 번째 추천곡을 남겨 주세요 ♪</p></div>`}`;
 
           $('mAddBtn').onclick = () => { showForm = !openForm; draw(); };
+          if ($('mAddFoot')) $('mAddFoot').onclick = () => {
+            showForm = true;
+            draw();
+            if ($('rTitle')) { $('rTitle').scrollIntoView({ behavior: 'smooth', block: 'center' }); $('rTitle').focus(); }
+          };
 
           body.querySelectorAll('.song-card').forEach(card => {
             const run = () => {
@@ -859,9 +867,9 @@ const APPS = {
       const sent = () => { try { return JSON.parse(store.get('yd.gbSent') || '[]'); } catch { return []; } };
       const draw = () => {
         const mine = sent();
-        b.innerHTML = `<div class="gb-hero"><b>방명록</b><p>주인에게만 전달돼요.</p></div>
+        b.innerHTML = `<div class="gb-hero"><b>방명록</b><p>훈수·피드백·버그 제보·잡담 뭐든 환영해요.<br>다른 사람에겐 안 보이고 주인에게만 전달돼요.</p></div>
           <label class="field">이름<input id="gbName" maxlength="20" placeholder="익명"></label>
-          <label class="field">내용<textarea id="gbMsg" maxlength="500" placeholder="한마디 남기기"></textarea></label>
+          <label class="field">내용<textarea id="gbMsg" maxlength="500" placeholder="개선 아이디어, 따끔한 훈수, 응원 한마디 등 편하게 남겨주세요"></textarea></label>
           <input id="gbTrap" class="trap" tabindex="-1" autocomplete="off" aria-hidden="true">
           <div class="gb-meta"><span class="err" id="gbErr"></span><span class="muted" id="gbCount">0 / 500</span></div>
           <button class="btn" id="gbSend">남기기</button>
@@ -897,7 +905,12 @@ const APPS = {
     name: '도움말', desc: '안내', color: '#af52de', fg: '#fff',
     svg: ICONS.help,
     render(b) {
-      b.innerHTML = `<div class="box"><h3>저장 안내</h3><p>게임 기록·코인·도감·메모는 이 브라우저에 저장됩니다.</p><p class="muted">방명록과 추천곡은 주인에게 전달됩니다.</p></div>`;
+      b.innerHTML = `<div class="box"><h3>개인정보 · 저장 안내</h3>
+          <p><b>서버에 기록을 남기지 않아요.</b><br>회원가입·로그인·추적 쿠키가 없고, 게임 기록·코인·도감·메모·할 일은 내 기기 브라우저 안에서만 저장돼요.</p>
+          <p class="muted">브라우저 데이터를 지우면 기록도 함께 사라져요.</p></div>
+        <div class="box"><h3>서버로 전달되는 항목</h3>
+          <p>직접 보낸 <b>방명록</b>(비공개 · 주인에게만 전달)과 <b>추천곡</b>(플레이리스트 등록)만 전달돼요.</p>
+          <p class="muted">도배 방지 외에 개인정보는 수집하지 않아요.</p></div>`;
     },
   },
 };

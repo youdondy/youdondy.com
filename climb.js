@@ -415,7 +415,7 @@ const Climb = (() => {
 
   function loop(t) {
     if (state !== 'run') return;
-    const dt = Math.min((t - last) / 1000, 0.05);
+    const dt = Math.max(0, Math.min((t - last) / 1000, 0.05));
     last = t;
     update(dt);
     if (state === 'run') { draw(); raf = requestAnimationFrame(loop); }

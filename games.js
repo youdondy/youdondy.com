@@ -2,7 +2,7 @@
 const Mini = (() => {
   const W = 180, INK = '#1a1a1a';
   const $ = (id) => document.getElementById(id);
-  let canvas, ctx, H, game, def, raf, last, phase = 'off', onExit;
+  let canvas, ctx, H, game, def, raf, last, phase = 'off', onExit, overlayTimer = null;
 
   /* ---------- 기록과 메달 ---------- */
   const bestKey = (id) => 'yd.best.' + id;
@@ -190,13 +190,15 @@ const Mini = (() => {
   function paint() {
     const sx = FX.shakeA ? (Math.random() - 0.5) * 2 * FX.shakeA : 0, sy = FX.shakeA ? (Math.random() - 0.5) * 2 * FX.shakeA : 0;
     ctx.setTransform(scale, 0, 0, scale, sx * scale, sy * scale);
+    ctx.globalAlpha = 1;
     game.draw();
+    ctx.globalAlpha = 1;
     fxDraw();
   }
   // 끝난 뒤에도 꽃가루·파편은 마저 움직이게
   function afterglow(t) {
     if (phase !== 'over') return;
-    const dt = Math.min((t - last) / 1000, 0.05); last = t;
+    const dt = Math.max(0, Math.min((t - last) / 1000, 0.05)); last = t;
     fxUpdate(dt); paint();
     if (FX.conf.length || FX.parts.length || FX.pops.length || FX.banner) raf = requestAnimationFrame(afterglow);
   }
@@ -216,6 +218,7 @@ const Mini = (() => {
 
   // 게임 화면을 열고 조작법을 먼저 보여준다
   function open(id, exitCb) {
+    clearTimeout(overlayTimer); overlayTimer = null;
     def = GAMES.find(g => g.id === id);
     onExit = exitCb;
     phase = 'ready';
@@ -227,6 +230,7 @@ const Mini = (() => {
     });
   }
   function readyScreen() {
+    clearTimeout(overlayTimer); overlayTimer = null;
     phase = 'ready';
     const b = best(def.id);
     const extra = def.readyHtml ? def.readyHtml(api) : '';
@@ -244,6 +248,7 @@ const Mini = (() => {
   };
   let runT = 0;
   function begin() {
+    clearTimeout(overlayTimer); overlayTimer = null;
     if (def.cost && !spend(def.cost)) {
       overlay(`<h2>코인이 없어요</h2><p>코인은 매일 ${DAILY}개씩 들어오고,<br>다른 게임에서 메달을 따면 그만큼 받아요.<br>(동 1 · 은 2 · 금 3)</p>`, [['게임 목록으로', exit], ['돌아가기', readyScreen, true]]);
       phase = 'over';
@@ -265,7 +270,7 @@ const Mini = (() => {
   }
   function loop(t) {
     if (phase !== 'run') return;
-    const dt = Math.min((t - last) / 1000, 0.05); last = t;
+    const dt = Math.max(0, Math.min((t - last) / 1000, 0.05)); last = t;
     runT += dt;
     if (typeof Sound !== 'undefined' && Sound.bgmIntensity) {
       const inten = Math.min(1, (runT / 35) * 0.65 + Math.min(1, FX.combo.n / 8) * 0.55);
@@ -289,10 +294,14 @@ const Mini = (() => {
     Sound.sfx(isNew && b0 !== null ? 'win' : 'hit');
     if (isNew && b0 !== null) { fx.confetti(90); fx.banner('최고 기록!', '#ffd60a'); }
     else if (m) fx.confetti(30);
-    setTimeout(() => overlay(
-      `<h2>${isNew && b0 !== null ? '최고 기록!' : '끝!'}</h2>${tauntHtml(line)}<div class="code small">${fmt(def, score)}</div>${medalHtml(m)}
-       <p>최고 기록 ${fmt(def, best(def.id))}</p>${m ? `<p class="coin-get">+${m} 코인 (인형뽑기용)</p>` : ''}`,
-      [['다시 하기 (Space)', begin], ['게임 목록으로', exit, true]]), 450);
+    clearTimeout(overlayTimer);
+    overlayTimer = setTimeout(() => {
+      if (phase !== 'over') return;
+      overlay(
+        `<h2>${isNew && b0 !== null ? '최고 기록!' : '끝!'}</h2>${tauntHtml(line)}<div class="code small">${fmt(def, score)}</div>${medalHtml(m)}
+         <p>최고 기록 ${fmt(def, best(def.id))}</p>${m ? `<p class="coin-get">+${m} 코인 (인형뽑기용)</p>` : ''}`,
+        [['다시 하기 (Space)', begin], ['게임 목록으로', exit, true]]);
+    }, 450);
   }
   /* ---------- 죽을 때 멘트 ----------
      문구는 youdondy-pixel-os/lock_everest.js(안티그래비티 버전)에서 그대로 가져왔다.
@@ -333,7 +342,7 @@ const Mini = (() => {
   }
   const tauntHtml = (s) => `<p class="taunt">${s}</p>`;
 
-  function exit() { phase = 'off'; cancelAnimationFrame(raf); if (typeof Sound !== 'undefined' && Sound.bgmStop) Sound.bgmStop(false); onExit && onExit(); }
+  function exit() { clearTimeout(overlayTimer); overlayTimer = null; phase = 'off'; cancelAnimationFrame(raf); if (typeof Sound !== 'undefined' && Sound.bgmStop) Sound.bgmStop(false); onExit && onExit(); }
 
   const api = {
     get W() { return W; }, get H() { return H; },
@@ -341,7 +350,7 @@ const Mini = (() => {
     rect, rrect, box, circle, ellipse, poly, text, hero, heroNote, end: finish,
     score: (s) => { $('miniScore').textContent = s; },
     // 결과 화면을 게임이 직접 그릴 때 (인형뽑기)
-    popup: (html, buttons) => { phase = 'over'; if (typeof Sound !== 'undefined' && Sound.bgmStop) Sound.bgmStop(true); setTimeout(() => overlay(html, buttons), 350); },
+    popup: (html, buttons) => { phase = 'over'; if (typeof Sound !== 'undefined' && Sound.bgmStop) Sound.bgmStop(true); clearTimeout(overlayTimer); overlayTimer = setTimeout(() => { if (phase === 'over') overlay(html, buttons); }, 350); },
     again: () => begin(), ready: () => readyScreen(), exit: () => exit(),
     coins, addCoins, record: (sc) => record(def.id, sc), taunt, tauntHtml: (t) => tauntHtml(t), medalHtml,
   };

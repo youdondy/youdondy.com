@@ -76,7 +76,7 @@ const ZeroG = (() => {
   function stop() { cancelAnimationFrame(raf); raf = null; }
   function step(t) {
     if (current !== 'home') { stop(); return; }
-    const dt = Math.min(0.04, (t - last) / 1000); last = t;
+    const dt = Math.max(0, Math.min(0.04, (t - last) / 1000)); last = t;
     const B = bounds();
     bodies.forEach(b => {
       if (drag && drag.b === b) return;
@@ -479,7 +479,7 @@ const HomePet = (() => {
 
   function step(now) {
     if (current !== 'home') { cancelAnimationFrame(raf); raf = null; return; }
-    const dt = Math.min(0.045, (now - last) / 1000); last = now;
+    const dt = Math.max(0, Math.min(0.045, (now - last) / 1000)); last = now;
     const B = homeBox();
     const isZero = ZeroG.on;
     if (greetCd > 0) greetCd -= dt;

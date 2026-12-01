@@ -414,19 +414,28 @@ const Sound = (() => {
   }
   function bgmIntensity(v) { bgmInt = Math.max(0, Math.min(1, Number(v) || 0)); }
   function bgmStop(dramatic) {
+    const prevTheme = bgmTheme;
     clearInterval(bgmTick); bgmTick = null;
     bgmTheme = null;
     bgmWanted = null;
     if (ac && bgmGain && bgmFilt) {
       const t = ac.currentTime;
-      bgmGain.gain.cancelScheduledValues(t);
-      bgmGain.gain.setValueAtTime(bgmGain.gain.value, t);
-      bgmGain.gain.linearRampToValueAtTime(0.0001, t + (dramatic ? 0.26 : 0.08));
-      if (dramatic) {
-        bgmFilt.frequency.cancelScheduledValues(t);
-        bgmFilt.frequency.setValueAtTime(bgmFilt.frequency.value, t);
-        bgmFilt.frequency.exponentialRampToValueAtTime(260, t + 0.24);
+      const curG = Math.max(0.001, bgmGain.gain.value);
+      const curF = Math.max(260, bgmFilt.frequency.value);
+      // 게임 종료 시엔 현재 테마의 부드러운 마무리 코드 여운 + 지수(exponential) 페이드아웃으로 자연스럽게 사그라듦
+      if (dramatic && prevTheme && BGM_THEMES[prevTheme] && ac.state === 'running') {
+        const th = BGM_THEMES[prevTheme];
+        const tailChord = th.chords[Math.floor((bgmStep % 64) / 16)] || th.chords[0];
+        tailChord.forEach(n => bgmNote(ac, t + 0.01, n, 0.78, 'triangle', 0.055));
+        bgmNote(ac, t + 0.01, th.bass[0], 0.82, 'sine', 0.14);
       }
+      const fade = dramatic ? 0.85 : 0.28;
+      bgmGain.gain.cancelScheduledValues(t);
+      bgmGain.gain.setValueAtTime(curG, t);
+      bgmGain.gain.exponentialRampToValueAtTime(0.0001, t + fade);
+      bgmFilt.frequency.cancelScheduledValues(t);
+      bgmFilt.frequency.setValueAtTime(curF, t);
+      bgmFilt.frequency.exponentialRampToValueAtTime(dramatic ? 380 : 900, t + fade);
     }
     emitBgm();
   }

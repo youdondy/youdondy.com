@@ -86,7 +86,7 @@ const FOOD_APP = (() => {
 
   let stuck = null, settled = false;   // 꽂힌 위치 (다트판 기준 좌표), 다 멈췄는지
   function spin(t) {
-    const dt = Math.min(0.05, (t - last) / 1000); last = t;
+    const dt = Math.max(0, Math.min(0.05, (t - last) / 1000)); last = t;
     angle += speed * dt * 2 * Math.PI;
     $('fSpin').setAttribute('transform', `rotate(${angle * 180 / Math.PI} ${C} ${C})`);
     if (stuck) {

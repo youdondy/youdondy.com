@@ -108,7 +108,7 @@
           a.score(`${score()}점${fever > 0 ? ' 🔥' : ''}`);
         },
         draw() {
-          const lap = Math.floor(dist / (Math.PI * 2));
+          const lap = Math.max(0, Math.floor(dist / (Math.PI * 2)));
           const th = THEMES[lap % THEMES.length];
           const g = ctx.createLinearGradient(0, 0, 0, H);
           g.addColorStop(0, th[0]); g.addColorStop(1, th[1]);
