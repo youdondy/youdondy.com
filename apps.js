@@ -605,11 +605,36 @@ const APPS = {
   music: {
     name: '음악', desc: '추천곡 · 휴식 소리', color: '#ff2d55', fg: '#fff',
     svg: ICONS.music,
-    close() { musicRedraw = null; },
+    close() {
+      musicRedraw = null;
+      if ($('appTitle')) $('appTitle').onclick = null;
+    },
     render(b) {
       let tab = this.tab === 'noise' ? 'noise' : 'songs';
       let showForm = false;
       let oembedTimer = null;
+
+      // 숨김 관리자 단축키: '음악' 제목을 5번 연속 탭하면 현재 등록된 전체 곡 삭제 링크를 내 메일로 발송
+      let adminTap = 0, adminTimer = null;
+      if ($('appTitle')) {
+        $('appTitle').onclick = () => {
+          if (currentApp !== 'music') return;
+          adminTap += 1;
+          clearTimeout(adminTimer);
+          adminTimer = setTimeout(() => { adminTap = 0; }, 1600);
+          if (adminTap >= 5) {
+            adminTap = 0;
+            toast('전체 삭제 링크를 메일로 보내는 중…');
+            fetch('/api/guestbook?kind=send-manage', { method: 'POST' })
+              .then(r => r.json().then(j => ({ ok: r.ok, j })).catch(() => ({ ok: r.ok, j: {} })))
+              .then(({ ok, j }) => {
+                if (ok) toast(`등록곡 ${j.count ?? ''}곡 삭제 링크를 메일로 보냈어요 ✉️`);
+                else toast(j.reason || 'Worker 배포 후 사용할 수 있어요');
+              })
+              .catch(() => toast('전송에 실패했어요'));
+          }
+        };
+      }
 
       let list = loadCachedSongs();
 
