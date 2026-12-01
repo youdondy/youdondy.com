@@ -73,9 +73,16 @@ let ytResolvedMap = {};
 try { ytResolvedMap = JSON.parse(store.get('yd.ytResolved') || '{}') || {}; } catch { ytResolvedMap = {}; }
 const ytResolving = new Set();
 function saveYtResolved() { try { store.set('yd.ytResolved', JSON.stringify(ytResolvedMap)); } catch {} }
+// KV 영구 삭제 전까지 장난/테스트곡 화면 숨김 목록
+const HIDDEN_SONG_IDS = new Set([
+  'song:2026-12-01T11:49:18.150Z:26905eb2', // 설사
+  'song:2026-12-01T11:48:17.168Z:dbd8b446', // 컷두
+  'song:2026-12-01T11:47:09.051Z:eca134c6', // 게이
+  'song:2026-12-01T11:21:50.528Z:6085cca6', // 육군가
+]);
 function applyResolvedToList(arr) {
   if (!Array.isArray(arr)) return [];
-  return arr.map(s => {
+  return arr.filter(s => s && !HIDDEN_SONG_IDS.has(s.id)).map(s => {
     if (!s || parseYtId(s.videoId)) return s;
     const key = [s.title, s.artist].filter(Boolean).join(' ').trim();
     const hit = key && ytResolvedMap[key];
@@ -806,14 +813,15 @@ const APPS = {
               try {
                 if (!vid && title) {
                   const found = await resolveYtByQuery(title, artist);
-                  if (found && found.videoId) {
-                    if (list.some(x => parseYtId(x.videoId) === found.videoId)) {
-                      throw Object.assign(new Error('dup'), { msg: '이미 플레이리스트에 있는 곡이에요.' });
-                    }
-                    vid = found.videoId;
-                    ytUrl = 'https://youtu.be/' + vid;
-                    if (!artist && found.artist) artist = found.artist;
+                  if (!found || !found.videoId) {
+                    throw Object.assign(new Error('not_music'), { msg: '노래로 확인되는 곡만 등록할 수 있어요. 정확한 곡명이나 가수 이름을 적어 주세요.' });
                   }
+                  if (list.some(x => parseYtId(x.videoId) === found.videoId)) {
+                    throw Object.assign(new Error('dup'), { msg: '이미 플레이리스트에 있는 곡이에요.' });
+                  }
+                  vid = found.videoId;
+                  ytUrl = 'https://youtu.be/' + vid;
+                  if (!artist && found.artist) artist = found.artist;
                 }
                 const r = await fetch('/api/guestbook', {
                   method: 'POST',
