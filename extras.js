@@ -400,7 +400,7 @@ const HomePet = (() => {
       state: 'walk', stateT: 1.4 + Math.random() * 2.2, idleTotal: 0, bobT: Math.random() * 6,
       hurtT: 0, angryT: 0, happyT: 0, eatT: 0, flipT: 0, squashT: 0, noteCd: Math.random(),
       hopCd: 0.6 + Math.random() * 0.8, adhdCd: 1.4 + Math.random() * 1.4, zoomT: 0, adhdSleepT: 0,
-      gimmickCd: 3.2 + Math.random() * 3.5, ghostT: 0, ghostWarped: false, boingLeft: 0,
+      gimmickCd: 3.2 + Math.random() * 3.5, ghostT: 0, ghostWarped: false, boingLeft: 0, slideT: 0, invertT: 0,
       pokeCount: 0, pokeTimer: null, lastTapAt: 0, sayTimer: null,
       dragging: false, drag: null,
     };
@@ -415,7 +415,7 @@ const HomePet = (() => {
         ox: e.clientX - box.left - p.x, oy: e.clientY - box.top - p.y,
         moved: 0, rubScore: 0, rubFired: false, grabSaid: false, lastDx: 0,
       };
-      p.vx = 0; p.vy = 0; p.vr = 0; p.ghostT = 0; p.ghostWarped = false; p.boingLeft = 0;
+      p.vx = 0; p.vy = 0; p.vr = 0; p.ghostT = 0; p.ghostWarped = false; p.boingLeft = 0; p.slideT = 0; p.invertT = 0;
       if (p.state === 'sleep' || p.state === 'hover') { p.state = 'idle'; setBadge(p, ''); }
       try { el.setPointerCapture(e.pointerId); } catch {}
     });
@@ -582,6 +582,8 @@ const HomePet = (() => {
       if (p.flipT > 0) p.flipT = Math.max(0, p.flipT - dt);
       if (p.hopCd > 0) p.hopCd = Math.max(0, p.hopCd - dt);
       if (p.zoomT > 0) p.zoomT = Math.max(0, p.zoomT - dt);
+      if (p.slideT > 0) p.slideT = Math.max(0, p.slideT - dt);
+      if (p.invertT > 0) p.invertT = Math.max(0, p.invertT - dt);
       if (p.ghostT > 0) {
         p.ghostT = Math.max(0, p.ghostT - dt);
         // 유령 투명화 중간 시점에 반대편으로 순간이동!
@@ -651,15 +653,16 @@ const HomePet = (() => {
             p.vy += 980 * dt;
             p.x += p.vx * dt; p.y += p.vy * dt;
             p.rot = p.dir * (p.vy < 0 ? -11 : 9);
-            if ((p.id === 'phoenix' || p.id === 'dragon') && Math.random() < dt * 7) spawnFx(p, '🔥', p.id === 'phoenix' ? '#ff5a36' : '#34d399');
+            if ((p.id === 'phoenix' || p.id === 'dragon' || p.id === 'fox') && Math.random() < dt * 7) spawnFx(p, p.id === 'fox' ? '✦' : '🔥', p.id === 'dragon' ? '#34d399' : '#ff5a36');
+            if (p.id === 'star' && Math.random() < dt * 8) spawnFx(p, Math.random() < 0.5 ? '★' : '✨', '#ffd60a');
             if (p.x < 6) { p.x = 6; p.vx = Math.abs(p.vx) * 0.85; p.dir = 1; }
             if (p.x > B.w - SIZE - 6) { p.x = B.w - SIZE - 6; p.vx = -Math.abs(p.vx) * 0.85; p.dir = -1; }
             if (p.y < 38) { p.y = 38; p.vy = Math.abs(p.vy) * 0.35; }
             if (p.y >= B.floorY) {
               p.y = B.floorY;
-              if ((p.id === 'slime' || p.id === 'octo') && p.boingLeft > 0) {
-                p.boingLeft = 0; p.vy = -195; p.vx = p.dir * 75; p.squashT = 0.2;
-                spawnFx(p, '🫧', '#7dd3fc');
+              if ((p.id === 'slime' || p.id === 'octo' || p.id === 'bunny') && p.boingLeft > 0) {
+                p.boingLeft -= 1; p.vy = p.id === 'bunny' ? -215 : -195; p.vx = p.dir * (p.id === 'bunny' ? 95 : 75); p.squashT = 0.18;
+                spawnFx(p, p.id === 'bunny' ? '🌸' : '🫧', p.id === 'bunny' ? '#ff9ec7' : '#7dd3fc');
               } else {
                 p.vy = 0; p.vx = 0; p.rot = 0;
                 p.squashT = 0.12; p.state = 'walk'; p.stateT = Math.max(p.stateT, 1.1);
@@ -711,19 +714,31 @@ const HomePet = (() => {
             if (p.x > B.w - SIZE - 16) { p.x = B.w - SIZE - 16; p.dir = -1; }
             if (p.stateT <= 0) { p.state = 'hop'; p.vy = 10; p.vx = p.dir * 30; }
           } else if (p.state === 'fly' && p.doll && p.doll.wing) {
-            p.stateT -= dt; p.bobT += dt * 9;
+            p.stateT -= dt; p.bobT += dt * (p.id === 'bee' ? 16 : 9);
             p.x += p.dir * 42 * spdMul * dt;
-            p.y = B.floorY - 46 + Math.sin(p.bobT) * 12;
-            p.rot = p.dir * 8;
+            p.y = B.floorY - 46 + Math.sin(p.bobT) * (p.id === 'bee' ? 16 : 12);
+            p.rot = p.invertT > 0 ? 180 : p.dir * 8;
             if ((p.id === 'phoenix' || p.id === 'dragon') && Math.random() < dt * 5.5) spawnFx(p, '🔥', p.id === 'phoenix' ? '#ff5a36' : '#34d399');
+            else if (p.id === 'bee' && Math.random() < dt * 4.5) spawnFx(p, Math.random() < 0.5 ? '🌼' : '🍯', '#ffd60a');
+            else if (p.id === 'angel' && Math.random() < dt * 4.5) spawnFx(p, Math.random() < 0.5 ? '🪽' : '♥', '#ff9ec7');
+            else if (p.id === 'bat' && Math.random() < dt * 4.5) spawnFx(p, Math.random() < 0.5 ? '🌙' : '✦', '#a78bfa');
+            else if (p.id === 'fairy' && Math.random() < dt * 5.5) spawnFx(p, Math.random() < 0.5 ? '🦋' : '🌸', '#c084fc');
             if (p.x < 16) { p.x = 16; p.dir = 1; }
             if (p.x > B.w - SIZE - 16) { p.x = B.w - SIZE - 16; p.dir = -1; }
-            if (p.stateT <= 0) { p.state = 'fling'; p.vy = 0; p.rot = 0; }
+            if (p.stateT <= 0) { p.invertT = 0; p.state = 'hop'; p.vy = 10; p.vx = p.dir * 35; p.rot = 0; }
+          } else if (p.slideT > 0) {
+            // 펭귄 전용 배 슬라이딩 기믹!
+            p.y = B.floorY + 5; p.rot = p.dir * 78; p.idleTotal = 0;
+            p.x += p.dir * 105 * dt;
+            if (Math.random() < dt * 6) spawnFx(p, '❄️', '#bae6fd');
+            if (p.x <= 14) { p.x = 14; p.dir = 1; }
+            else if (p.x >= B.w - SIZE - 14) { p.x = B.w - SIZE - 14; p.dir = -1; }
+            if (p.slideT <= 0.05) { p.rot = 0; p.squashT = 0.14; }
           } else {
             p.y = B.floorY; p.rot *= Math.pow(0.02, dt);
             p.idleTotal += dt; p.stateT -= dt;
 
-            // 캐릭터별 고유 특수 기믹 AI (유령 투명화·순간이동 / 우주냥 무중력 부양 / 카피바라 온천김 / 개구리 대점프 / 젤리·문어 탄성 바운스)
+            // 22종 캐릭터별 고유 특수 기믹 AI
             if (!isAdhd && p.hurtT <= 0 && p.angryT <= 0) {
               p.gimmickCd -= dt;
               if (p.gimmickCd <= 0) {
@@ -750,6 +765,60 @@ const HomePet = (() => {
                   p.boingLeft = 1;
                   startHop(p, p.dir, 130, 295);
                   spawnFx(p, '🫧', '#7dd3fc');
+                } else if (p.id === 'peng' && p.state === 'walk') {
+                  p.slideT = 1.6; p.gimmickCd = 6.2 + Math.random() * 3.8;
+                  flashExpr(p, 'deadpan', 1.6);
+                  spawnFx(p, '❄️', '#bae6fd');
+                  say(p, '배 슬라이딩 규정 속도 준수 중 ❄️', 1550);
+                } else if (p.id === 'fox' && p.state === 'walk' && p.hopCd <= 0) {
+                  p.gimmickCd = 5.6 + Math.random() * 3.5;
+                  startHop(p, p.dir, 185, 315); p.flipT = 0.62;
+                  flashExpr(p, 'smug', 1.6);
+                  spawnFx(p, '🔥', '#fb923c'); spawnFx(p, '✦', '#ffd60a');
+                  say(p, '여우불에 홀릴 준비 됐어? 🦊', 1550);
+                } else if (p.id === 'bee' && p.state !== 'sleep') {
+                  p.state = 'fly'; p.stateT = 2.7; p.gimmickCd = 6.0 + Math.random() * 3.8;
+                  flashExpr(p, 'smug', 1.7);
+                  say(p, '윙윙~ 꽃가루 할당량 채우는 중! 🍯', 1550);
+                } else if (p.id === 'bear' && p.state !== 'sleep') {
+                  p.gimmickCd = 5.8 + Math.random() * 3.5;
+                  flashExpr(p, 'happy', 1.6);
+                  spawnFx(p, '🍯', '#f2c17d'); spawnFx(p, '♥', '#ff9ec7');
+                  if (Math.random() < 0.65) say(p, '꿀 한 스푼 먹고 쉬어가~ 🍯', 1600);
+                } else if (p.id === 'bunny' && p.state === 'walk' && p.hopCd <= 0) {
+                  p.gimmickCd = 5.2 + Math.random() * 3.2;
+                  p.boingLeft = 2; startHop(p, p.dir, 115, 255);
+                  flashExpr(p, 'happy', 1.7);
+                  if (Math.random() < 0.65) say(p, '깡총! 깡총! 기분 좋아졌어 🌸', 1500);
+                } else if (p.id === 'chick' && p.state !== 'sleep' && p.hopCd <= 0) {
+                  p.gimmickCd = 4.8 + Math.random() * 3.0;
+                  startHop(p, p.dir, 145, 315); p.flipT = 0.62;
+                  flashExpr(p, 'sparkle', 1.6);
+                  spawnFx(p, '✨', '#ffd60a');
+                  if (Math.random() < 0.6) say(p, '삐약!! 오늘 텐션 럭키비키!! ✨', 1500);
+                } else if (p.id === 'mush' && (p.state === 'idle' || p.state === 'sleep')) {
+                  p.gimmickCd = 4.8 + Math.random() * 3.2;
+                  p.squashT = 0.32;
+                  spawnFx(p, '🍄', '#ff8e72'); spawnFx(p, '✦', '#ffd8a8');
+                  if (p.state !== 'sleep' && Math.random() < 0.6) say(p, '광합성 포자 팡팡... 움직이기 귀찮아 🍄', 1600);
+                } else if (p.id === 'angel' && p.state !== 'sleep') {
+                  p.state = 'fly'; p.stateT = 2.8; p.gimmickCd = 6.5 + Math.random() * 3.8;
+                  flashExpr(p, 'happy', 1.8);
+                  say(p, '오늘도 축복 가득하길~ 🪽', 1600);
+                } else if (p.id === 'bat' && p.state !== 'sleep') {
+                  p.state = 'fly'; p.stateT = 2.7; p.invertT = 2.6; p.gimmickCd = 6.2 + Math.random() * 3.8;
+                  flashExpr(p, 'smug', 1.9);
+                  say(p, '거꾸로 봐야 세상이 재밌지 😏', 1600);
+                } else if (p.id === 'fairy' && p.state !== 'sleep') {
+                  p.state = 'fly'; p.stateT = 3.0; p.gimmickCd = 6.4 + Math.random() * 3.8;
+                  flashExpr(p, 'sparkle', 1.9);
+                  say(p, '꽃가루 마법 흩뿌리기~ 🦋', 1600);
+                } else if (p.id === 'star' && p.state !== 'sleep' && p.hopCd <= 0) {
+                  p.gimmickCd = 5.4 + Math.random() * 3.5;
+                  startHop(p, p.dir, 195, 345); p.flipT = 0.62;
+                  flashExpr(p, 'sparkle', 1.8);
+                  spawnFx(p, '★', '#ffd60a'); spawnFx(p, '✨', '#fff6c2');
+                  say(p, '소원 빌어!! 슈팅스타 등장이야 ★', 1600);
                 } else {
                   p.gimmickCd = 3.5 + Math.random() * 2.5;
                 }
