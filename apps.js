@@ -50,6 +50,16 @@ function loadWeather() {
 let songListCache = null, songFetching = false, activeYtSong = null, loadedYtId = '', musicRedraw = null;
 let ytPlayerState = -1, ytAutoNextAt = 0;
 window.ytIsPlaying = false;
+// 본인이 등록한 추천곡의 256비트 소유권 토큰 저장 (이 브라우저에만 보관 · 남의 곡은 토큰이 없어 삭제 불가)
+function mySongs() {
+  try { const o = JSON.parse(store.get('yd.mySongs') || '{}'); return (o && typeof o === 'object') ? o : {}; } catch { return {}; }
+}
+function saveMySongs(obj) {
+  const keys = Object.keys(obj || {});
+  const trimmed = {};
+  keys.slice(-50).forEach(k => { trimmed[k] = obj[k]; });
+  store.set('yd.mySongs', JSON.stringify(trimmed));
+}
 function ytSearchUrl(title, artist) {
   return 'https://www.youtube.com/results?search_query=' + encodeURIComponent([title, artist].filter(Boolean).join(' '));
 }
@@ -693,9 +703,10 @@ const APPS = {
               <button class="rec-add-btn" id="mAddBtn">${openForm ? '닫기' : '+ 곡 추천'}</button>
             </div>
             ${openForm ? `<div class="rec-panel">
-              <label class="field">곡명<input id="rTitle" maxlength="60" placeholder="곡명만 입력해도 자동 추가" autocomplete="off"></label>
-              <label class="field">가수<input id="rArtist" maxlength="40" placeholder="선택" autocomplete="off"></label>
-              <label class="field">한마디<input id="rNote" maxlength="100" placeholder="선택" autocomplete="off"></label>
+              <label class="field">곡명<input id="rTitle" maxlength="60" placeholder="곡명 입력 → 아래 후보에서 선택" autocomplete="off"></label>
+              <div class="rec-suggest hidden" id="rSuggest"></div>
+              <label class="field">가수<input id="rArtist" maxlength="40" placeholder="선택 (후보 고르면 자동 입력)" autocomplete="off"></label>
+              <label class="field">추천 이유<input id="rNote" maxlength="100" placeholder="선택 · 언제 들으면 좋은지, 좋아하는 포인트 등" autocomplete="off"></label>
               <label class="field">유튜브 링크 <a class="yt-find-link" id="rFindYt" href="https://www.youtube.com/" target="_blank" rel="noopener">YouTube ↗</a>
                 <input id="rUrl" maxlength="180" placeholder="선택 · 특정 영상 링크 붙여넣기" autocomplete="off">
               </label>
@@ -708,18 +719,20 @@ const APPS = {
               const sid = m.id || ('s' + idx);
               const vid = parseYtId(m.videoId);
               const isOn = sid === activeId;
+              const isMine = !!mySongs()[sid];
               const thumb = vid ? `https://i.ytimg.com/vi/${vid}/hqdefault.jpg` : '';
-              return `<div class="song-card${isOn ? ' playing' : ''}" data-sid="${esc(sid)}" data-idx="${idx}" role="button" tabindex="0">
+              return `<div class="song-card${isOn ? ' playing' : ''}${isMine ? ' mine' : ''}" data-sid="${esc(sid)}" data-idx="${idx}" role="button" tabindex="0">
                 <div class="song-art-wrap">
                   ${thumb ? `<img class="song-art" src="${thumb}" alt="" loading="lazy">` : '<div class="song-art ph">♪</div>'}
                   <span class="song-play-ic">${isOn ? '■' : (vid ? '▶' : '↗')}</span>
                 </div>
                 <div class="song-meta">
-                  <b>${esc(m.title)}</b>
+                  <div class="song-title-row"><b>${esc(m.title)}</b>${isMine ? '<span class="mine-tag">내 추천</span>' : ''}</div>
                   ${m.artist ? `<span class="song-sub">${esc(m.artist)}</span>` : ''}
                   ${m.note ? `<span class="song-note">"${esc(m.note)}"</span>` : ''}
                 </div>
                 ${isOn ? '<span class="eq song-eq"><i></i><i></i><i></i></span>' : (!vid ? `<a class="song-yt" href="${ytSearchUrl(m.title, m.artist)}" target="_blank" rel="noopener">↗</a>` : '')}
+                ${isMine ? `<button type="button" class="song-del" data-del="${esc(sid)}" title="내가 올린 추천곡 삭제">삭제</button>` : ''}
               </div>`;
             }).join('')}</div>${!openForm ? '<button type="button" class="rec-foot-cta" id="mAddFoot">+ 내 최애곡도 한 곡 남기기</button>' : ''}` : `<div class="soon" style="padding:24px 10px"><p>첫 번째 추천곡을 남겨 주세요 ♪</p></div>`}`;
 
@@ -738,30 +751,141 @@ const APPS = {
               if (activeYtSong && activeYtSong.id === song.id) { stopYtSong(); return; }
               playYtSong(song);
             };
-            card.onclick = (e) => { if (e.target.closest('.song-yt')) return; run(); };
+            card.onclick = (e) => { if (e.target.closest('.song-yt, .song-del')) return; run(); };
             card.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); run(); } };
           });
 
+          // 내가 올린 추천곡 본인 즉시 삭제 (2번 탭 확인 + 256비트 ownerToken 서버 검증)
+          body.querySelectorAll('.song-del').forEach(btn => {
+            let armed = false, armTimer = null;
+            btn.onclick = async (e) => {
+              e.stopPropagation();
+              const sid = btn.dataset.del;
+              if (!armed) {
+                armed = true;
+                btn.textContent = '삭제?';
+                btn.classList.add('arm');
+                armTimer = setTimeout(() => { armed = false; btn.textContent = '삭제'; btn.classList.remove('arm'); }, 2600);
+                return;
+              }
+              clearTimeout(armTimer);
+              const tokens = mySongs();
+              const ownerToken = tokens[sid];
+              if (!ownerToken) { toast('삭제 권한 토큰을 찾을 수 없어요'); return; }
+              btn.disabled = true; btn.textContent = '…';
+              try {
+                const r = await fetch('/api/guestbook?kind=delete-own', {
+                  method: 'POST',
+                  headers: { 'content-type': 'application/json' },
+                  body: JSON.stringify({ id: sid, ownerToken }),
+                });
+                const res = await r.json().catch(() => ({}));
+                if (!r.ok && r.status !== 404) throw new Error(res.reason || '삭제에 실패했어요');
+                delete tokens[sid];
+                saveMySongs(tokens);
+                if (activeYtSong && activeYtSong.id === sid) stopYtSong();
+                list = songListCache = list.filter(x => x.id !== sid);
+                store.set('yd.songsCache', JSON.stringify(list));
+                toast('추천곡을 삭제했어요');
+                draw();
+              } catch (err) {
+                btn.disabled = false; armed = false; btn.textContent = '삭제'; btn.classList.remove('arm');
+                toast(err.message || '삭제하지 못했어요');
+              }
+            };
+          });
+
           if (openForm && $('rUrl')) {
+            let sugTimer = null, sugReqId = 0, pickedVid = '';
             const syncFindLink = () => {
               const q = [$('rTitle').value.trim(), $('rArtist').value.trim()].filter(Boolean).join(' ');
               $('rFindYt').href = q ? ytSearchUrl($('rTitle').value.trim(), $('rArtist').value.trim()) : 'https://www.youtube.com/';
             };
-            $('rTitle').oninput = syncFindLink;
-            $('rArtist').oninput = syncFindLink;
+            const showSuggest = (items, loading, emptyMsg) => {
+              const box = $('rSuggest');
+              if (!box) return;
+              if (loading) {
+                box.innerHTML = '<div class="rec-sug-msg">곡 후보 찾는 중…</div>';
+                box.classList.remove('hidden');
+                return;
+              }
+              if (!items || !items.length) {
+                if (emptyMsg) { box.innerHTML = `<div class="rec-sug-msg">${esc(emptyMsg)}</div>`; box.classList.remove('hidden'); }
+                else { box.innerHTML = ''; box.classList.add('hidden'); }
+                return;
+              }
+              box.innerHTML = items.map((it, idx) => `<button type="button" class="rec-sug-item" data-si="${idx}">
+                <img src="https://i.ytimg.com/vi/${esc(it.videoId)}/default.jpg" alt="" loading="lazy">
+                <span class="rec-sug-txt"><b>${esc(it.title)}</b><small>${esc(it.artist || 'YouTube')}${it.durText ? ' · ' + esc(it.durText) : ''}</small></span>
+                <em>선택</em>
+              </button>`).join('');
+              box.classList.remove('hidden');
+              box.querySelectorAll('.rec-sug-item').forEach(el => {
+                el.onclick = () => {
+                  const it = items[Number(el.dataset.si)];
+                  if (!it) return;
+                  pickedVid = it.videoId;
+                  $('rTitle').value = it.title;
+                  $('rArtist').value = it.artist || '';
+                  $('rUrl').value = 'https://youtu.be/' + it.videoId;
+                  $('rErr').textContent = '';
+                  const msg = $('rAutoMsg');
+                  if (msg) {
+                    msg.textContent = `✓ 선택됨: ${it.title}${it.artist ? ' · ' + it.artist : ''}`;
+                    msg.classList.remove('hidden');
+                  }
+                  box.innerHTML = ''; box.classList.add('hidden');
+                  syncFindLink();
+                };
+              });
+            };
+            const fetchSuggest = async (showEmpty) => {
+              const t = $('rTitle') ? $('rTitle').value.trim() : '';
+              const ar = $('rArtist') ? $('rArtist').value.trim() : '';
+              const q = [t, ar].filter(Boolean).join(' ').trim();
+              if (q.replace(/\s+/g, '').length < 2) { showSuggest(null, false); return []; }
+              const reqId = ++sugReqId;
+              showSuggest(null, true);
+              try {
+                const r = await fetch('/api/ytsearch?list=1&q=' + encodeURIComponent(q));
+                const j = r.ok ? await r.json() : { items: [] };
+                if (reqId !== sugReqId || !$('rSuggest')) return [];
+                const items = Array.isArray(j.items) ? j.items : [];
+                showSuggest(items, false, showEmpty && !items.length ? '일치하는 노래를 찾지 못했어요. 가수 이름을 함께 적어 보세요.' : '');
+                return items;
+              } catch {
+                if (reqId === sugReqId) showSuggest(null, false);
+                return [];
+              }
+            };
+            const onQueryEdit = () => {
+              syncFindLink();
+              if (pickedVid) {
+                pickedVid = '';
+                $('rUrl').value = '';
+                if ($('rAutoMsg')) $('rAutoMsg').classList.add('hidden');
+              }
+              clearTimeout(sugTimer);
+              if (parseYtId($('rUrl').value.trim())) return;
+              sugTimer = setTimeout(() => fetchSuggest(false), 380);
+            };
+            $('rTitle').oninput = onQueryEdit;
+            $('rArtist').oninput = onQueryEdit;
 
             const lookupUrl = (rawUrl) => {
               const vid = parseYtId(rawUrl);
               const msg = $('rAutoMsg');
               if (!msg) return;
               if (!vid) { msg.classList.add('hidden'); return; }
+              pickedVid = vid;
+              showSuggest(null, false);
               msg.textContent = '유튜브 곡 정보 불러오는 중…';
               msg.classList.remove('hidden');
               fetch('/api/guestbook?kind=oembed&v=' + encodeURIComponent(vid))
                 .then(r => r.ok ? r.json() : Promise.reject())
                 .then(j => {
                   if (!$('rTitle')) return;
-                  if (j.title && !$('rTitle').value.trim()) $('rTitle').value = j.title;
+                  if (j.title) $('rTitle').value = j.title;
                   if (j.artist && !$('rArtist').value.trim()) $('rArtist').value = j.artist;
                   msg.textContent = j.title ? `✓ 인식됨: ${j.title}${j.artist ? ' · ' + j.artist : ''}` : '✓ 유효한 유튜브 링크예요 (제목을 입력해 주세요)';
                   syncFindLink();
@@ -792,25 +916,20 @@ const APPS = {
                 if (compact.length < 2 || !/[가-힣A-Za-z\u3040-\u30ff\u4e00-\u9fff]/.test(compact) || /^(.)\1{2,}$/.test(compact)) {
                   $('rErr').textContent = '올바른 곡명을 2글자 이상 입력해 주세요.'; $('rTitle').focus(); return;
                 }
+                // 후보를 아직 안 골랐으면 바로 등록하지 않고 후보 목록을 띄워 정확한 곡을 고르게 유도!
+                $('rSend').disabled = true; $('rSend').textContent = '곡 찾는 중…';
+                const items = await fetchSuggest(true);
+                $('rSend').disabled = false; $('rSend').textContent = '등록';
+                if (items.length) $('rErr').textContent = '위 후보에서 원하는 정확한 곡을 선택한 뒤 등록해 주세요.';
+                else $('rErr').textContent = '노래로 확인되는 곡만 등록할 수 있어요. 정확한 곡명이나 가수 이름을 적어 주세요.';
+                return;
               }
               const nt = normSong(title);
               if (list.some(x => (vid && parseYtId(x.videoId) === vid) || (nt && nt.length >= 2 && normSong(x.title) === nt))) {
                 $('rErr').textContent = '이미 플레이리스트에 있는 곡이에요.'; return;
               }
-              $('rSend').disabled = true; $('rSend').textContent = vid ? '등록 중…' : '곡 찾는 중…';
+              $('rSend').disabled = true; $('rSend').textContent = '등록 중…';
               try {
-                if (!vid && title) {
-                  const found = await resolveYtByQuery(title, artist);
-                  if (!found || !found.videoId) {
-                    throw Object.assign(new Error('not_music'), { msg: '노래로 확인되는 곡만 등록할 수 있어요. 정확한 곡명이나 가수 이름을 적어 주세요.' });
-                  }
-                  if (list.some(x => parseYtId(x.videoId) === found.videoId)) {
-                    throw Object.assign(new Error('dup'), { msg: '이미 플레이리스트에 있는 곡이에요.' });
-                  }
-                  vid = found.videoId;
-                  ytUrl = 'https://youtu.be/' + vid;
-                  if (!artist && found.artist) artist = found.artist;
-                }
                 const r = await fetch('/api/guestbook', {
                   method: 'POST',
                   headers: { 'content-type': 'application/json' },
@@ -822,6 +941,11 @@ const APPS = {
                 if (!r.ok) throw new Error('server');
                 const added = (res && res.song) || { id: 'local-' + Date.now(), title: title || 'YouTube 추천곡', artist, note, videoId: vid, at: new Date().toISOString() };
                 if (!parseYtId(added.videoId) && vid) added.videoId = vid;
+                if (res && res.ownerToken && added.id) {
+                  const tokens = mySongs();
+                  tokens[added.id] = res.ownerToken;
+                  saveMySongs(tokens);
+                }
                 list = songListCache = applyResolvedToList([added, ...list.filter(x => x.id !== added.id)].slice(0, 40));
                 store.set('yd.songsCache', JSON.stringify(list));
                 showForm = false;

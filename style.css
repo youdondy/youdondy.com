@@ -890,7 +890,24 @@ body.dark .yt-auto-msg { color: #4ade80; }
 .song-play-ic { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.35); color: #fff; font-size: 14px; opacity: .88; }
 .song-card.playing .song-play-ic { background: rgba(255,45,85,.62); }
 .song-meta { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
-.song-meta b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.song-title-row { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.song-title-row b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mine-tag { flex: none; padding: 1px 6px; border-radius: 99px; background: rgba(52,199,89,.16); color: #16a34a; font-size: 10px; font-weight: 700; }
+body.dark .mine-tag { background: rgba(52,199,89,.24); color: #4ade80; }
+.song-del { flex: none; padding: 5px 8px; border-radius: 99px; background: rgba(0,0,0,.06); color: var(--sub); font-size: 11px; font-weight: 700; }
+.song-del.arm { background: #ff3b30; color: #fff; }
+body.dark .song-del:not(.arm) { background: rgba(255,255,255,.1); color: #aeaeb2; }
+.rec-suggest { display: flex; flex-direction: column; gap: 4px; margin: -4px 0 10px; padding: 6px; border-radius: 12px; background: rgba(0,0,0,.04); border: 1px solid var(--line); }
+body.dark .rec-suggest { background: rgba(255,255,255,.04); }
+.rec-sug-msg { font-size: 11.5px; color: var(--sub); padding: 4px 6px; text-align: center; }
+.rec-sug-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px; border-radius: 9px; background: var(--card); text-align: left; box-shadow: var(--shadow); }
+.rec-sug-item:active { transform: scale(.985); }
+.rec-sug-item img { width: 40px; height: 30px; border-radius: 6px; object-fit: cover; flex: none; background: #18181b; }
+.rec-sug-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.rec-sug-txt b { font-size: 12.5px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rec-sug-txt small { font-size: 11px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rec-sug-item em { flex: none; font-style: normal; padding: 3px 8px; border-radius: 99px; background: rgba(255,45,85,.12); color: #ff2d55; font-size: 11px; font-weight: 700; }
+body.dark .rec-sug-item em { background: rgba(255,45,85,.24); color: #ff7a98; }
 .song-sub { font-size: 12px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .song-note { font-size: 11.5px; color: var(--ink); opacity: .82; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .song-pill, .song-yt { flex: none; padding: 6px 9px; border-radius: 99px; background: rgba(255,45,85,.12); color: #ff2d55; font-size: 11.5px; font-weight: 700; text-decoration: none; }
