@@ -769,7 +769,7 @@ const APPS = {
               if (/https?:\/\/|www\./i.test(title) || /https?:\/\/|www\./i.test(note)) { $('rErr').textContent = '링크는 유튜브 링크 칸에만 넣어 주세요.'; $('rUrl').focus(); return; }
               if (!vid) {
                 const compact = title.replace(/\s+/g, '');
-                if (compact.length < 2 || /^[ㄱ-ㅎㅏ-ㅣ0-9\W_]+$/.test(compact) || /^(.)\1{2,}$/.test(compact)) {
+                if (compact.length < 2 || !/[가-힣A-Za-z\u3040-\u30ff\u4e00-\u9fff]/.test(compact) || /^(.)\1{2,}$/.test(compact)) {
                   $('rErr').textContent = '올바른 곡명을 2글자 이상 입력해 주세요.'; $('rTitle').focus(); return;
                 }
               }
