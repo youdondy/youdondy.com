@@ -1043,8 +1043,9 @@ const APPS = {
 function avatarRow(open) {
   const av = Dolls.avatar(), owned = Dolls.list.filter(p => Dolls.owned()[p.id]);
   const homeIds = Dolls.homePetIds ? Dolls.homePetIds() : [];
+  const grp = (m) => (Dolls.mbtiGroup ? Dolls.mbtiGroup(m) : 'nf');
   return `<div class="avatar-row"><div class="av">${av ? Dolls.svg(av, true) : '<span>기본</span>'}</div>
-      <div><b>${av ? av.name : '기본 캐릭터'}</b><span class="muted">${av ? av.fxName : '캡슐에서 획득'} · 홈 ${homeIds.length}/${Dolls.MAX_HOME_PETS || 4}</span></div>
+      <div><b>${av ? av.name : '기본 캐릭터'}${av && av.mbti ? ` <span class="mbti-b ${grp(av.mbti)}">${av.mbti}</span>` : ''}</b><span class="muted">${av ? (av.tag || av.fxName) : '캡슐에서 획득'} · 홈 ${homeIds.length}/${Dolls.MAX_HOME_PETS || 4}</span></div>
       <div class="av-btns"><button id="avGacha" class="gacha-btn">캡슐 뽑기</button><button id="avPick">${open ? '닫기' : '바꾸기'}</button></div></div>
     <div class="av-list${open ? '' : ' hidden'}" id="avList">${owned.length
       ? `<p class="av-sub">탭: 게임 대표 변경 · 🏠 버튼: 홈 화면 동시 꺼내기 (최대 ${Dolls.MAX_HOME_PETS || 4}마리)</p>`
@@ -1053,7 +1054,7 @@ function avatarRow(open) {
           const isAv = av && av.id === p.id;
           const onHome = homeIds.includes(p.id);
           return `<div class="av-tile${isAv ? ' on' : ''}">
-            <button data-av="${p.id}" class="av-main">${Dolls.svg(p, true)}<span>${p.name}</span></button>
+            <button data-av="${p.id}" class="av-main">${Dolls.svg(p, true)}<span>${p.name}</span>${p.mbti ? `<i class="mbti-b ${grp(p.mbti)}">${p.mbti}</i>` : ''}</button>
             <button data-pet="${p.id}" class="av-home${onHome ? ' on' : ''}" title="홈 화면 꺼내기">${onHome ? '🏠 ON' : '🏠'}</button>
           </div>`;
         }).join('') + `</div>`

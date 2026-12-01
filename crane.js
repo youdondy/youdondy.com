@@ -19,7 +19,7 @@
     else if (m === 'o') s += `<ellipse cx="40" cy="${y + 6.5}" rx="2.8" ry="3.2" fill="#ff758f" stroke="${OUT}" stroke-width="1.8"/>`;
     return s + '</g>';
   };
-  // 공용 표정 오버레이 (22종 전체에 1세트로 재사용해 용량 증가 최소화 · var(--fi)로 어두운 얼굴도 선명)
+  // 공용 표정 오버레이 10종 (22종 전체에 1세트로 재사용 · var(--fi)로 어두운 얼굴도 선명)
   const FI = 'var(--fi,#2e2428)';
   const MOOD_FACES = {
     hurt: `<path d="M26 39 L33 43 L26 47 M54 39 L47 43 L54 47" fill="none" stroke="${FI}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M34 51 Q37 48 40 51 Q43 54 46 51" fill="none" stroke="${FI}" stroke-width="2.2" stroke-linecap="round"/><circle cx="24" cy="49" r="2.2" fill="#38bdf8"/><circle cx="56" cy="49" r="2.2" fill="#38bdf8"/>`,
@@ -27,6 +27,12 @@
     angry: `<path d="M25 38 L34 42 M55 38 L46 42" stroke="${FI}" stroke-width="2.8" stroke-linecap="round"/><circle cx="30" cy="44" r="3.4" fill="${FI}"/><circle cx="50" cy="44" r="3.4" fill="${FI}"/><path d="M35 53 Q40 48 45 53" fill="none" stroke="${FI}" stroke-width="2.4" stroke-linecap="round"/>`,
     sleep: `<path d="M25 44 Q30 48 35 44 M45 44 Q50 48 55 44" fill="none" stroke="${FI}" stroke-width="2.5" stroke-linecap="round"/><circle cx="40" cy="52" r="2.4" fill="#ff9bb5" stroke="${FI}" stroke-width="1.6"/>`,
     eat: `<path d="M25 43 Q30 38 35 43 M45 43 Q50 38 55 43" fill="none" stroke="${FI}" stroke-width="2.6" stroke-linecap="round"/><ellipse cx="40" cy="51.5" rx="4.2" ry="3.6" fill="#ff758f" stroke="${FI}" stroke-width="2"/><ellipse cx="24" cy="49" rx="5" ry="3" fill="#ff9bb5" opacity=".72"/><ellipse cx="56" cy="49" rx="5" ry="3" fill="#ff9bb5" opacity=".72"/>`,
+    // 현대식 성격 표정 5종 추가: 능글(smug), 영혼탈곡(deadpan), 도파민반짝(sparkle), 극I수줍(shy), 충격(shock)
+    smug: `<path d="M25 41 L35 42.5 M45 42.5 L55 41" stroke="${FI}" stroke-width="2.4" stroke-linecap="round"/><circle cx="30.5" cy="45" r="2.8" fill="${FI}"/><circle cx="50.5" cy="45" r="2.8" fill="${FI}"/><path d="M34 51.5 Q42 54.5 47 48.5" fill="none" stroke="${FI}" stroke-width="2.3" stroke-linecap="round"/>`,
+    deadpan: `<path d="M25 43.5 H35 M45 43.5 H55 M35.5 51.5 H44.5" stroke="${FI}" stroke-width="2.6" stroke-linecap="round"/>`,
+    sparkle: `<path d="M30 37.5 L31.7 41.8 L36 43.5 L31.7 45.2 L30 49.5 L28.3 45.2 L24 43.5 L28.3 41.8 Z M50 37.5 L51.7 41.8 L56 43.5 L51.7 45.2 L50 49.5 L48.3 45.2 L44 43.5 L48.3 41.8 Z" fill="#ffd60a" stroke="${FI}" stroke-width="1.3" stroke-linejoin="round"/><path d="M35 50 Q40 57 45 50 Z" fill="#ff758f" stroke="${FI}" stroke-width="1.9" stroke-linejoin="round"/>`,
+    shy: `<ellipse cx="23" cy="49" rx="6" ry="3.5" fill="#ff6b9d" opacity=".82"/><ellipse cx="57" cy="49" rx="6" ry="3.5" fill="#ff6b9d" opacity=".82"/><circle cx="30" cy="43.5" r="3.4" fill="${FI}"/><circle cx="50" cy="43.5" r="3.4" fill="${FI}"/><circle cx="29" cy="42.2" r="1.3" fill="#fff"/><circle cx="49" cy="42.2" r="1.3" fill="#fff"/><path d="M36.5 51 Q40 48.5 43.5 51" fill="none" stroke="${FI}" stroke-width="2" stroke-linecap="round"/><path d="M56 36 C58 39 58 41 56 41 C54 41 54 39 56 36 Z" fill="#38bdf8"/>`,
+    shock: `<circle cx="30" cy="43" r="4.8" fill="#fff" stroke="${FI}" stroke-width="2.2"/><circle cx="50" cy="43" r="4.8" fill="#fff" stroke="${FI}" stroke-width="2.2"/><circle cx="30" cy="43" r="1.7" fill="${FI}"/><circle cx="50" cy="43" r="1.7" fill="${FI}"/><ellipse cx="40" cy="52.5" rx="3.4" ry="4" fill="#ff758f" stroke="${FI}" stroke-width="2"/>`,
   };
   const ART = {
     bear: `<circle cx="22" cy="23" r="10" fill="#b98354" stroke="${OUT}" stroke-width="2.8"/><circle cx="22" cy="23" r="5.5" fill="#f5d9ba"/><circle cx="58" cy="23" r="10" fill="#b98354" stroke="${OUT}" stroke-width="2.8"/><circle cx="58" cy="23" r="5.5" fill="#f5d9ba"/><path d="M18 46 C18 26 26 20 40 20 C54 20 62 26 62 46 C62 61 54 67 40 67 C26 67 18 61 18 46 Z" fill="#c58f5e" stroke="${OUT}" stroke-width="2.8"/><path d="M48 24 C57 28 60 40 58 55 C55 62 48 65 40 65 C51 64 56 54 56 42 C56 32 53 26 48 24 Z" fill="#a87244" opacity=".55"/><ellipse cx="40" cy="49" rx="10.5" ry="7.8" fill="#f8e3ca"/><ellipse cx="40" cy="45.5" rx="3.4" ry="2.4" fill="${OUT}"/><ellipse cx="29" cy="30" rx="5" ry="2.6" fill="#fff" opacity=".32" transform="rotate(-22 29 30)"/>${cuteFace(29.5, 50.5, 42, 4.1, '#ff9aa8', 'w')}`,
@@ -86,6 +92,39 @@
     { id: 'phoenix', name: '불사조', r: 4, c: '#ff6b35', w: '#ffd60a', fx: 'phoenix', fxName: '불사조 광휘', trail: '#ff5a36', wing: true, p: ['..wwww..', 'X.XXXX.X', 'XXoXXoXX', 'XXwwwwXX', 'X.XXXX.X', '.XXXXXX.', '..w..w..', '........'] },
     { id: 'astro', name: '우주냥', r: 4, c: '#1e1b4b', w: '#38bdf8', fx: 'cosmic', fxName: '은하수 궤도', trail: '#38bdf8', wing: true, p: ['..wwww..', '.wXXXXw.', 'wXwXXwXw', 'wXXXXXXw', '.wXXXXw.', '..wwww..', '........', '........'] },
   ];
+  // 22종 캐릭터별 고유 MBTI · 현대식 성격 태그 · 말투 대사 · 행동 파라미터 (spd: 이동속도 배수, slp: 졸음까지 초)
+  const PERSONAS = {
+    bear: { mbti: 'ISFJ', tag: '다정한 챙김러', mood: 'shy', spd: 0.88, slp: 13, tap: ['밥은 챙겨 먹었어?', '무리하지 마~ 쉴 자리 비워뒀어', '혹시 나 때문에 불편했나..?'], hurt: '괜찮아... 나보다 벽 안 다쳤나?', grab: '어어 잠깐, 조심히 들어줘요!', pet: '헤헤 고마워, 피로가 싹 풀려 ♥', eat: '같이 나눠 먹으면 더 맛있는데 🍬', angry: '저도 참는 데 한계가 있어요..!' },
+    bunny: { mbti: 'INFP', tag: '과몰입 감성러', mood: 'shy', spd: 0.94, slp: 10, tap: ['오늘 사람 너무 많아서 기빨려...', '갑자기 현타 와... 5분만 멍때릴래', '혹시 나 싫어하면 어쩌지..?'], hurt: '으앙 나 안 사랑하지... 💧', grab: '어디 데려가는 거야?! 나 집순인데!', pet: '어.. 이렇게 다정하면 과몰입해 😳', eat: '달달한 거 먹으니까 멘탈 복구됨 ♥', angry: '나 진짜 이불 속으로 숨을 거야!!' },
+    cat: { mbti: 'ISTP', tag: '영혼탈곡 단답러', mood: 'deadpan', spd: 0.82, slp: 9, tap: ['어.', '굳이?', '결론만 말해. 귀찮아', '알아서 하겠지 뭐'], hurt: '아. 벽 각도 별로네', grab: '놔. 귀찮게 하지 마', pet: '뭐... 나쁘진 않네', eat: '공짜면 먹음', angry: '그만 찔러. 손절한다 💢' },
+    chick: { mbti: 'ENFP', tag: '도파민 럭키비키', mood: 'sparkle', spd: 1.32, slp: 18, tap: ['헐 대박!! 완전 럭키비키잖아!!', '나 방금 엄청난 생각했어!! 게임하자!!', '도파민 터진다!! 당장 출발!!'], hurt: '오히려 좋아!! 튕겨서 재밌었어!!', grab: '와아아 비행기 태워주는 거야?! ✨', pet: '최고야!! 사랑해!! 우린 평생 친구야 ♥', eat: '미쳤다 존맛탱!! 하나 더!! 🍬', angry: '삐약!! 나 화나면 무섭다구!! 💢' },
+    frog: { mbti: 'INTP', tag: '방구석 철학자', mood: 'deadpan', spd: 0.84, slp: 11, tap: ['근데 굳이 점프해야 하는 이유가 뭐지?', '이론상 내가 지금 우주의 중심임', '개굴... 갑자기 존재 이유가 궁금해짐'], hurt: '운동에너지가 충격량으로 전환됐군', grab: '잠깐, 지금 관성 실험하는 거야?', pet: '오... 세로토닌 수치 상승 중', eat: '당분 보충 완료. 뇌 재가동', angry: '비논리적인 연속 탭 중단 바람 💢' },
+    octo: { mbti: 'ESTP', tag: '직진 본능 스릴러', mood: 'smug', spd: 1.24, slp: 17, tap: ['인생 뭐 있어? 일단 지르고 봐!', '쫄? 무중력 켜고 던져보라니까!', '지금 재밌어? 더 세게 흔들어봐!'], hurt: '오 타격감 미쳤는데? 한 번 더!', grab: '오케이 풀파워로 던져! 준비됨!', pet: '크~ 손맛 제대로네 인정!', eat: '다리가 8개라 간식 싹쓸이 가능 🍬', angry: '어쭈? 나랑 한 판 붙자는 거냐 💢' },
+    mush: { mbti: 'ISFP', tag: '이불 속 예술가', mood: 'shy', spd: 0.72, slp: 8, tap: ['아무거나 좋아... 난 여기 누워있을게', '침대 밖은 위험해... 내일 움직이면 안 돼?', '광합성 중이라 바빠... 🍄'], hurt: '아야... 오늘 외출 취소할래', grab: '어어 나 뽑지 마... 뿌리 뽑혀...', pet: '음... 이대로 3시간만 더 있어줘', eat: '누워서 먹는 간식이 최고야 ♥', angry: '포자 뿌리기 전에 그만해... 💢' },
+    bee: { mbti: 'ESTJ', tag: '갓생 효율 팀장', mood: 'smug', spd: 1.28, slp: 19, tap: ['자, 오늘 할 일 다 체크했지?', '비효율적으로 멍때릴 시간 없어! 윙윙!', '목표 메달 몇 개인데? 날짜 딱 잡아!'], hurt: '충돌 리스크 관리가 안 됐잖아!', grab: '지금 업무 시간인데 동선 방해 금지!', pet: '칭찬은 성과로 보답하지. 좋았어', eat: '당 충전 완료! 효율 120% 상승', angry: '근무 태만 및 괴롭힘 경고 1회 💢' },
+    peng: { mbti: 'ISTJ', tag: '칼각 매뉴얼러', mood: 'deadpan', spd: 0.92, slp: 14, tap: ['원래 이건 이렇게 걷는 겁니다', '지각 3초 경과했습니다. 팩트입니다', '매뉴얼에 없는 행동은 자제 바랍니다'], hurt: '충격량 기준치 초과. 주의 요망', grab: '사전 합의 없는 이동은 규정 위반입니다', pet: '적정 강도의 쓰다듬기 확인. 만족', eat: '칼로리 섭취 기록 완료 🍬', angry: '5회 연속 접촉 감지. 경고합니다 💢' },
+    ghost: { mbti: 'INFJ', tag: '겉바속촉 통찰러', mood: 'shy', spd: 0.9, slp: 11, tap: ['왠지 지금 네가 날 누를 것 같았어...', '괜찮아, 다 지나갈 거야... (속으로 분석 중)', '조용해 보여도 이미 10수 앞 보는 중'], hurt: '유령인데도 아프네... 마음의 상처야', grab: '내 영혼까지 잡은 사람은 네가 처음이야', pet: '네 진심이 느껴져... 고마워 ✨', eat: '영혼이 따뜻해지는 맛이야 ♥', angry: '조용히 손절 라인 그었습니다 💢' },
+    slime: { mbti: 'ESFP', tag: '관종 파티피플', mood: 'sparkle', spd: 1.22, slp: 18, tap: ['야야 다들 나 봐봐!! 오늘 탱글함 미쳤지?!', '집에 왜 가!! 밤새 놀자고!! 🫧', '스토리 올려줘~ 내가 센터야!'], hurt: '오히려 탄력 테스트 완료~ 안 아픔!', grab: '끼야호!! 스포트라이트 받는 기분 ✨', pet: '말랑말랑하지?! 계속 만져줘 주목!!', eat: '간식 파티 오픈!! 소리 질러!! 🎉', angry: '야!! 내 탱글함 망가지잖아!! 💢' },
+    bcat: { mbti: 'INTJ', tag: '냉철한 전략가', mood: 'deadpan', spd: 0.9, slp: 12, tap: ['그래서 이 클릭의 기대효과가 뭔데?', '결론부터 말해. 시간 낭비 사절', '이미 3초 뒤에 일어날 일까지 계산 끝남'], hurt: '비효율적인 궤적이군. 다시 던져', grab: '내 영역 침범이다. 3초 준다 내려놔', pet: '흥... 전략적 휴식으로 허용하지', eat: '에너지 효율이 괜찮은 간식이군', angry: '비합리적 반복 자극. 즉시 중단하라 💢' },
+    angel: { mbti: 'ESFJ', tag: '프로 챙김 천사', mood: 'happy', spd: 1.12, slp: 16, tap: ['우리 다 같이 사이좋게 지내자~ 🪽', '날씨 쌀쌀한데 겉옷 챙겼어?', '힘든 일 있으면 나한테 다 말해!'], hurt: '어머! 나보다 네 손가락 안 아파?', grab: '어머나~ 높이 올라가니까 전망 좋다!', pet: '우쭈쭈~ 너도 오늘 진짜 고생 많았어 ♥', eat: '다 같이 나눠 먹으면 행복 두 배야 ✨', angry: '아무리 천사라도 이러면 삐져요! 💢' },
+    bat: { mbti: 'ENTP', tag: '킹받는 토론가', mood: 'smug', spd: 1.25, slp: 16, tap: ['아니 네 말이 맞긴 한데, 반대로 생각해보면?', '만약에 중력이 거꾸로면 내가 정상 아님?', '반박 시 네 말 맞음~ 근데 재밌잖아 😏'], hurt: '조졌다고? 오히려 좋아, 스릴 넘치네', grab: '오호~ 납치 콘텐츠? 조회수 나오겠는데?', pet: '오~ 나한테 약한 척하는 전략인가? 인정', eat: '내 거 뺏어 먹기 없기~ 선착순 승!', angry: '오케이, 지금부터 끝장 토론 시작한다 💢' },
+    capy: { mbti: 'ISFP', tag: '해탈 온천철학자', mood: 'sleep', spd: 0.65, slp: 7, tap: ['그럴 수도 있지 뭐... 귤이나 까먹자 🍊', '화낼 에너지로 낮잠 자는 게 이득임', '인생 뭐 있나... 물 흐르는 대로 가는 거지'], hurt: '아야... 근데 바닥도 꽤 편하네', grab: '오... 공중 온천 투어인가... 나쁘지 않네', pet: '아~ 노곤노곤하다... 이대로 잠들래', eat: '귤 다음으로 맛있네... 평화롭다 🍊', angry: '음... 화내기 귀찮아서 그냥 쉴게 🍊' },
+    fairy: { mbti: 'ENFP', tag: '낭만 꽃가루 요정', mood: 'sparkle', spd: 1.2, slp: 16, tap: ['오늘따라 화면이 반짝반짝 예쁘다 ✨', '우리 같이 구름 위로 날아가 볼래?', '작은 행복이 제일 큰 마법이야 🦋'], hurt: '꽃가루 다 흩어졌잖아... 힝 💫', grab: '마법 지팡이 없이도 날 수 있다구!', pet: '반짝임이 두 배로 충전됐어!! ♥', eat: '요정계 미슐랭 3스타 맛이야!! ✨', angry: '흥! 꽃가루 마법 취소할 거야!! 💢' },
+    dragon: { mbti: 'ENTJ', tag: '야망 넘치는 보스', mood: 'smug', spd: 1.18, slp: 18, tap: ['일단 해! 안 되는 게 어디 있어 🔥', '지금 쉴 때가 아니야. 다음 목표 정해!', '이 홈 화면의 지배자는 바로 나다'], hurt: '이 정도 충격으로 용의 비늘은 안 뚫려!', grab: '감히 드래곤을 들다니, 배짱은 인정한다', pet: '흠... 충성심은 합격. 계속 쓰다듬어라', eat: '전투 식량 보급 완료! 불 뿜을 준비됨 🔥', angry: '용의 역린을 건드렸군!! 각오해라 🔥' },
+    fox: { mbti: 'ENTP', tag: '여우 같은 밀당러', mood: 'smug', spd: 1.16, slp: 15, tap: ['나한테 홀리면 못 빠져나올 텐데? 😏', '심심하지? 나랑 내기 한 판 할래?', '어라, 또 나 보러 왔네? 솔직히 말해봐'], hurt: '어머, 여우한테 이렇게 거칠어도 돼?', grab: '꼬리 잡히면 소원 하나 들어줘야 돼~', pet: '후훗, 손길 꽤 괜찮은데? 합격 ♥', eat: '달콤한 뇌물 좋아~ 한 번만 봐줄게 🍬', angry: '자꾸 건드리면 여우불 맛 좀 볼래? 💢' },
+    star: { mbti: 'ESFP', tag: '슈퍼스타 자존감왕', mood: 'sparkle', spd: 1.24, slp: 17, tap: ['내가 뜨면 화면 밝기 올릴 필요 없지 ✨', '전설 등급 아우라 느껴져? 사인해줄까?', '오늘의 주인공은 나야 나 ★'], hurt: '별똥별 연기였어! 놀랐지?!', grab: '파파라치 사절! 아, 너는 특별히 허락함', pet: '팬서비스 들어갑니다~ 반짝 ♥', eat: '슈퍼스타는 당 충전이 필수지 ★', angry: '야!! 스타 대우 좀 해줘!! 💢' },
+    gildong: { mbti: 'ENFJ', tag: '갓생 인싸 백구', mood: 'happy', spd: 1.22, slp: 18, tap: ['다들 모여!! 오늘도 갓생 가보자고!! 🐾', '너 오늘 잘하고 있어! 내가 응원할게!', '산책 갈 시간 아냐?! 방울 소리 들리지?!'], hurt: '으악! 그래도 나 튼튼하니까 걱정 마!', grab: '오오! 주인님 품이 제일 좋다!! 🐾', pet: '꼬리 프로펠러 가동!! 행복 MAX ♥', eat: '주인님이 준 간식이 세상 제일 맛있어 ♥', angry: '멍!! 너무 장난치면 삐질 거야!! 💢' },
+    phoenix: { mbti: 'ENTJ', tag: '불꽃 열정 CEO', mood: 'sparkle', spd: 1.26, slp: 19, tap: ['실패? 재에서 다시 일어나면 그만이야 🔥', '한계는 스스로 긋는 거야! 기록 깨러 가자!', '열정 식기 전에 한 판 더 도전해!'], hurt: '불사조에게 추락은 부활의 시작일 뿐!', grab: '하늘로 더 높이 던져! 비상할 시간이다!', pet: '오, 내 불꽃을 견디다니 대단한데?', eat: '화력 200% 충전! 오늘 최고기록 각 🔥', angry: '내 열정에 기름 붓지 마라!! 🔥' },
+    astro: { mbti: 'INTP', tag: '4차원 우주덕후', mood: 'sparkle', spd: 0.96, slp: 13, tap: ['지구 중력 너무 무거워... 무중력 켜줘 🪐', '인간들은 왜 하루에 8시간이나 자지?', '화성 갈끄니까... 일단 여기서 뒹굴래'], hurt: '소행성 충돌 감지! 헬멧 내구도 99%', grab: '우주 유영 모드 진입... 3, 2, 1 🚀', pet: '지구인의 쓰다듬기... 생각보다 중독성 있네', eat: '우주 식량보다 100배 맛있다 🍬', angry: '외계 교신 방해 중지 요청합니다 💢' },
+  };
+  const mbtiGroup = (m) => {
+    if (!m) return 'nf';
+    if (m[1] === 'N' && m[2] === 'T') return 'nt';
+    if (m[1] === 'N' && m[2] === 'F') return 'nf';
+    if (m[1] === 'S' && m[3] === 'J') return 'sj';
+    return 'sp';
+  };
+  PRIZES.forEach(p => { const pe = PERSONAS[p.id]; if (pe) { p.mbti = pe.mbti; p.tag = pe.tag; } });
   const ls = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
   const book = () => { try { return JSON.parse(ls.get('yd.crane.book') || '{}'); } catch { return {}; } };
   // 최초 1회: 전설 펫 '길동'(하얀 진돗개)을 도감에 지급하고 기본 장착
@@ -135,7 +174,7 @@
   warmCache();
   function bookHtml() {
     const b = book();
-    return `<div class="book">${PRIZES.map(pz => `<div style="border-color:${RARITY[pz.r][1]}">${prizeSvg(pz, b[pz.id])}<span>${b[pz.id] ? pz.name : '???'}</span>${b[pz.id] > 1 ? `<em>x${b[pz.id]}</em>` : ''}</div>`).join('')}</div>`;
+    return `<div class="book">${PRIZES.map(pz => `<div style="border-color:${RARITY[pz.r][1]}">${prizeSvg(pz, b[pz.id])}<span>${b[pz.id] ? pz.name : '???'}</span>${b[pz.id] && pz.mbti ? `<i class="mbti-b ${mbtiGroup(pz.mbti)}">${pz.mbti}</i>` : ''}${b[pz.id] > 1 ? `<em>x${b[pz.id]}</em>` : ''}</div>`).join('')}</div>`;
   }
   // 인형별 고유 오라/이펙트 (모든 게임 공용)
   function drawFx(ctx, pz, x, y, sz, t) {
@@ -296,7 +335,9 @@
 
   // 다른 게임에서도 뽑은 인형을 캐릭터로 쓸 수 있게 꺼내 둔다
   window.Dolls = {
-    list: PRIZES, RARITY, svg: prizeSvg, moodFaces: MOOD_FACES, owned: book, drawFx, cache: spriteCache,
+    list: PRIZES, RARITY, svg: prizeSvg, moodFaces: MOOD_FACES, personas: PERSONAS, mbtiGroup,
+    persona(id) { return (id && PERSONAS[id]) || null; },
+    owned: book, drawFx, cache: spriteCache,
     avatar() { const id = ls.get('yd.avatar'); return id && book()[id] ? PRIZES.find(p => p.id === id) : null; },
     setAvatar(id) {
       ls.set('yd.avatar', id || '');
@@ -360,7 +401,9 @@
         a.record(Object.keys(b).length);
         st = 'done';
         a.popup(`<h2>${isNew ? '새 인형!' : '획득!'}</h2><div class="prize-big" style="border-color:${RARITY[pz.r][1]}">${prizeSvg(pz, true)}</div>
-          <p><b>${pz.name}</b> · ${RARITY[pz.r][0]}${isNew ? '' : ` (${b[pz.id]}개째)`}</p><p>도감 ${Object.keys(b).length}/${PRIZES.length} · 코인 ${a.coins()}개</p>`,
+          <p><b>${pz.name}</b> · ${RARITY[pz.r][0]}${isNew ? '' : ` (${b[pz.id]}개째)`}</p>
+          ${pz.mbti ? `<p><span class="mbti-b ${mbtiGroup(pz.mbti)}">${pz.mbti}</span> ${pz.tag || ''}</p>` : ''}
+          <p>도감 ${Object.keys(b).length}/${PRIZES.length} · 코인 ${a.coins()}개</p>`,
           [[`한 번 더 (코인 1개)`, a.again], ['내 캐릭터로 쓰기', () => { Dolls.setAvatar(pz.id); if (window.toast) toast(`${pz.name}을(를) 내 캐릭터로 정했어요`); a.ready(); }, true], ['게임 목록으로', a.exit, true]]);
       }
       function lose(kind) {
@@ -529,6 +572,7 @@
         setTimeout(() => {
           a.popup(`<h2>${isNew ? '새 캐릭터!' : '캡슐 오픈!'}</h2><div class="prize-big" style="border-color:${RARITY[won.r][1]}">${prizeSvg(won, true)}</div>
             <p><b>${won.name}</b> · ${RARITY[won.r][0]}${won.wing ? ' · 🪽 날개' : ''}${isNew ? '' : ` (${b[won.id]}개째)`}</p>
+            ${won.mbti ? `<p><span class="mbti-b ${mbtiGroup(won.mbti)}">${won.mbti}</span> ${won.tag || ''}</p>` : ''}
             <p class="muted-l">${won.fxName || ''}</p>
             <p>도감 ${Object.keys(b).length}/${PRIZES.length} · 코인 ${a.coins()}개</p>`,
             [['한 번 더 (코인 1개)', a.again], ['내 캐릭터로 쓰기', () => { Dolls.setAvatar(won.id); if (window.toast) toast(`${won.name}을(를) 내 캐릭터로 정했어요`); a.ready(); }, true], ['게임 목록으로', a.exit, true]]);
