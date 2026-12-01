@@ -284,36 +284,48 @@ const HomePet = (() => {
   }
   function triggerLove(p) {
     const pe = personaOf(p);
-    const isI = pe && pe.mbti && pe.mbti[0] === 'I';
-    const isT = pe && pe.mbti && pe.mbti[2] === 'T';
+    const isAdhd = !!(pe && pe.adhd);
+    const isI = !isAdhd && pe && pe.mbti && pe.mbti[0] === 'I';
+    const isT = !isAdhd && pe && pe.mbti && pe.mbti[2] === 'T';
     p.idleTotal = 0; p.angryT = 0; p.hurtT = 0; p.happyT = 2.1;
-    flashExpr(p, isI && !isT ? 'shy' : isT ? 'smug' : 'happy', 2.1);
-    setBadge(p, isI && !isT ? '😳 ♥' : '♥');
+    flashExpr(p, isAdhd ? 'sparkle' : isI && !isT ? 'shy' : isT ? 'smug' : 'happy', 2.1);
+    setBadge(p, isAdhd ? '⚡ ♥' : isI && !isT ? '😳 ♥' : '♥');
     Sound.sfx('coin');
-    spawnFx(p, '♥', '#ff5c8a'); spawnFx(p, '✨', '#ffd60a');
+    spawnFx(p, '♥', '#ff5c8a'); spawnFx(p, isAdhd ? '⚡' : '✨', '#ffd60a');
     say(p, (pe && pe.pet) || pick(PET_LINES), 2000);
   }
   function triggerFlip(p) {
     const pe = personaOf(p);
+    const isAdhd = !!(pe && pe.adhd);
     p.idleTotal = 0; p.angryT = 0; p.hurtT = 0; p.happyT = 1.35; p.flipT = 0.62;
-    flashExpr(p, pe && pe.mbti[0] === 'E' ? 'sparkle' : 'smug', 1.4);
-    if (!ZeroG.on) p.vy = -290;
+    flashExpr(p, (isAdhd || (pe && pe.mbti[0] === 'E')) ? 'sparkle' : 'smug', 1.4);
+    if (!ZeroG.on) { p.state = 'hop'; p.vy = -310; p.vx = p.dir * (isAdhd ? 150 : 95); }
     else { p.vy -= 140; p.vr = 640 * p.dir; }
     Sound.sfx('jump');
-    spawnFx(p, '✨', '#ffd60a'); spawnFx(p, '★', '#38bdf8');
-    say(p, pe && pe.mbti[2] === 'T' ? '360도 회전 각도 완벽.' : '짜잔! 공중제비 ✨', 1600);
+    spawnFx(p, isAdhd ? '⚡' : '✨', '#ffd60a'); spawnFx(p, '★', '#38bdf8');
+    say(p, isAdhd ? '우다다 공중제비!! 어 잠깐 어지러워!! ⚡' : (!isAdhd && pe && pe.mbti[2] === 'T') ? '360도 회전 각도 완벽.' : '짜잔! 공중제비 ✨', 1600);
+  }
+  function startHop(p, dir, vxSpeed, vySpeed) {
+    p.state = 'hop';
+    p.dir = dir >= 0 ? 1 : -1;
+    p.vx = p.dir * (vxSpeed || 152);
+    p.vy = -(vySpeed || 320);
+    p.squashT = 0.1;
+    p.hopCd = 1.4 + Math.random() * 1.2;
+    p.idleTotal = 0;
   }
   function tapPet(p) {
     p.idleTotal = 0;
     const pe = personaOf(p);
+    const isAdhd = !!(pe && pe.adhd);
     const now = performance.now();
     if (p.state === 'sleep') {
       p.state = 'idle'; p.stateT = 1.6;
-      if (!ZeroG.on) p.vy = -210;
+      if (!ZeroG.on) startHop(p, p.dir, 80, 220);
       flashExpr(p, 'shock', 1.0);
-      setBadge(p, '!');
+      setBadge(p, isAdhd ? '⚡' : '!');
       Sound.sfx('pop');
-      say(p, pe && pe.mbti[0] === 'I' ? '으악! 5분만 더 자게 놔둬...' : '으앗! 안 잤어!!', 1700);
+      say(p, isAdhd ? '헉! 나 지금 자면 안 되는데!! ⚡' : (!isAdhd && pe && pe.mbti[0] === 'I') ? '으악! 5분만 더 자게 놔둬...' : '으앗! 안 잤어!!', 1700);
       setTimeout(() => { if (p.hurtT <= 0 && p.angryT <= 0) setBadge(p, ''); }, 900);
       p.lastTapAt = now;
       return;
@@ -339,22 +351,23 @@ const HomePet = (() => {
       }
       p.angryT = 3.2;
       flashExpr(p, 'angry', 3.2);
-      setBadge(p, '💢');
+      setBadge(p, isAdhd ? '⚡💢' : '💢');
       Sound.sfx('hit');
-      spawnFx(p, '💢');
+      spawnFx(p, isAdhd ? '⚡' : '💢');
+      if (isAdhd && !ZeroG.on) { p.zoomT = 2.6; startHop(p, Math.random() < 0.5 ? -1 : 1, 185, 290); }
       say(p, (pe && pe.angry) || pick(ANGRY_LINES), 2200);
       return;
     }
     Sound.sfx('pop');
     flashExpr(p, (pe && pe.mood) || 'happy', 1.9);
-    if (!ZeroG.on) p.vy = Math.min(p.vy, -170);
+    if (!ZeroG.on) startHop(p, p.dir, isAdhd ? 135 : 55, isAdhd ? 250 : 185);
     else { p.vx += (Math.random() - 0.5) * 180; p.vy -= 130; p.vr = (Math.random() - 0.5) * 240; }
     const d = p.doll;
     let msg;
-    if (typeof Battery !== 'undefined' && Battery.charging && Math.random() < 0.45) msg = pe && pe.mbti[2] === 'T' ? '전력 공급 확인. 효율 상승 ⚡' : '충전 중이라 힘난다 ⚡';
+    if (typeof Battery !== 'undefined' && Battery.charging && Math.random() < 0.45) msg = isAdhd ? '충전 1000%!! 우다다 에너지 풀충 ⚡' : (pe && pe.mbti[2] === 'T') ? '전력 공급 확인. 효율 상승 ⚡' : '충전 중이라 힘난다 ⚡';
     else if (typeof Battery !== 'undefined' && Battery.level <= 22) msg = '배터리 충전해줘 ⚡';
-    else if (window.ytIsPlaying && Math.random() < 0.45) msg = pe && pe.mbti[0] === 'E' ? '이 노래 미쳤다!! 같이 춤춰 ♪' : '이 노래 취향 저격이네... ♪';
-    else if (pe && pe.tap && pe.tap.length && Math.random() < 0.82) msg = pick(pe.tap);
+    else if (window.ytIsPlaying && Math.random() < 0.45) msg = isAdhd ? '이 노래 템포 미쳤다!! 우다다 댄스 ♪' : (pe && pe.mbti[0] === 'E') ? '이 노래 미쳤다!! 같이 춤춰 ♪' : '이 노래 취향 저격이네... ♪';
+    else if (pe && pe.tap && pe.tap.length && Math.random() < 0.85) msg = pick(pe.tap);
     else if (d && d.wing && Math.random() < 0.5) msg = `나 ${d.name}(${d.mbti})! 날 수 있어 🪽`;
     else msg = pick(LINES);
     say(p, msg, 2200);
@@ -386,6 +399,8 @@ const HomePet = (() => {
       x: startX, y: B.floorY, vx: 0, vy: 0, rot: 0, vr: 0, dir: idx % 2 ? -1 : 1,
       state: 'walk', stateT: 1.4 + Math.random() * 2.2, idleTotal: 0, bobT: Math.random() * 6,
       hurtT: 0, angryT: 0, happyT: 0, eatT: 0, flipT: 0, squashT: 0, noteCd: Math.random(),
+      hopCd: 0.6 + Math.random() * 0.8, adhdCd: 1.4 + Math.random() * 1.4, zoomT: 0, adhdSleepT: 0,
+      gimmickCd: 3.2 + Math.random() * 3.5, ghostT: 0, ghostWarped: false, boingLeft: 0,
       pokeCount: 0, pokeTimer: null, lastTapAt: 0, sayTimer: null,
       dragging: false, drag: null,
     };
@@ -400,8 +415,8 @@ const HomePet = (() => {
         ox: e.clientX - box.left - p.x, oy: e.clientY - box.top - p.y,
         moved: 0, rubScore: 0, rubFired: false, grabSaid: false, lastDx: 0,
       };
-      p.vx = 0; p.vy = 0; p.vr = 0;
-      if (p.state === 'sleep') { p.state = 'idle'; setBadge(p, ''); }
+      p.vx = 0; p.vy = 0; p.vr = 0; p.ghostT = 0; p.ghostWarped = false; p.boingLeft = 0;
+      if (p.state === 'sleep' || p.state === 'hover') { p.state = 'idle'; setBadge(p, ''); }
       try { el.setPointerCapture(e.pointerId); } catch {}
     });
     el.addEventListener('pointermove', (e) => {
@@ -450,9 +465,9 @@ const HomePet = (() => {
       p.state = 'fling';
       if (Math.hypot(p.vx, p.vy) > 360) {
         const pe = personaOf(p);
-        flashExpr(p, 'shock', 1.1);
+        flashExpr(p, pe && pe.adhd ? 'sparkle' : 'shock', 1.1);
         Sound.sfx('flip');
-        say(p, pe && pe.mbti[2] === 'T' ? '포물선 궤도 진입!!' : '으아아아~!!', 1200);
+        say(p, pe && pe.adhd ? '우와아아 날아간다!! 더 세게!! ⚡' : (!pe || pe.adhd || pe.mbti[2] !== 'T') ? '으아아아~!!' : '포물선 궤도 진입!!', 1200);
       }
     };
     el.addEventListener('pointerup', endDrag);
@@ -543,9 +558,19 @@ const HomePet = (() => {
 
     // 2) 각 펫 물리 & AI
     const icons = isZero ? (ZeroG.bodies || []) : [];
+    const peerAhead = (me, maxGap) => {
+      for (let oi = 0; oi < pets.length; oi++) {
+        const o = pets[oi];
+        if (o === me || o.dragging || o.state === 'hop' || o.state === 'fly') continue;
+        const ahead = (o.x - me.x) * me.dir;
+        if (ahead > 4 && ahead < maxGap && Math.abs(o.y - me.y) < 26) return o;
+      }
+      return null;
+    };
     for (let pi = 0; pi < pets.length; pi++) {
       const p = pets[pi];
       const pe = personaOf(p);
+      const isAdhd = !!(pe && pe.adhd);
       const spdMul = (pe && pe.spd) || 1;
       const sleepSec = (pe && pe.slp) || 14;
       if (p.hurtT > 0) { p.hurtT = Math.max(0, p.hurtT - dt); if (p.hurtT === 0 && p.angryT <= 0 && p.state !== 'sleep') setBadge(p, ''); }
@@ -555,6 +580,21 @@ const HomePet = (() => {
       if (p.exprT > 0) { p.exprT = Math.max(0, p.exprT - dt); if (p.exprT === 0) p.expr = ''; }
       if (p.squashT > 0) p.squashT = Math.max(0, p.squashT - dt);
       if (p.flipT > 0) p.flipT = Math.max(0, p.flipT - dt);
+      if (p.hopCd > 0) p.hopCd = Math.max(0, p.hopCd - dt);
+      if (p.zoomT > 0) p.zoomT = Math.max(0, p.zoomT - dt);
+      if (p.ghostT > 0) {
+        p.ghostT = Math.max(0, p.ghostT - dt);
+        // 유령 투명화 중간 시점에 반대편으로 순간이동!
+        if (!p.ghostWarped && p.ghostT <= 1.25 && !p.dragging && !isZero) {
+          p.ghostWarped = true;
+          p.x = Math.max(16, Math.min(B.w - SIZE - 16, B.w - SIZE - p.x));
+          p.dir *= -1;
+          spawnFx(p, '✦', '#c9c0ff');
+          flashExpr(p, 'smug', 1.4);
+          say(p, '어? 나 여기 있는데? 👻', 1500);
+        }
+        if (p.ghostT === 0) p.ghostWarped = false;
+      }
 
       // 가장 가까운 간식 탐색
       let nearSnack = null, nearIdx = -1, nearDist = 1e9;
@@ -605,8 +645,27 @@ const HomePet = (() => {
           }
           if (Math.abs(p.vx) > 18) p.dir = p.vx >= 0 ? 1 : -1;
         } else {
-          const onFloor = p.y >= B.floorY - 1 && Math.abs(p.vy) < 15 && p.state !== 'fly';
-          if (p.state === 'fling' || (!onFloor && p.state !== 'fly')) {
+          const onFloor = p.y >= B.floorY - 1 && Math.abs(p.vy) < 15 && p.state !== 'fly' && p.state !== 'hop' && p.state !== 'hover';
+          if (p.state === 'hop') {
+            // 옆 친구를 깔끔하게 뛰어넘는 포물선 점프 물리
+            p.vy += 980 * dt;
+            p.x += p.vx * dt; p.y += p.vy * dt;
+            p.rot = p.dir * (p.vy < 0 ? -11 : 9);
+            if ((p.id === 'phoenix' || p.id === 'dragon') && Math.random() < dt * 7) spawnFx(p, '🔥', p.id === 'phoenix' ? '#ff5a36' : '#34d399');
+            if (p.x < 6) { p.x = 6; p.vx = Math.abs(p.vx) * 0.85; p.dir = 1; }
+            if (p.x > B.w - SIZE - 6) { p.x = B.w - SIZE - 6; p.vx = -Math.abs(p.vx) * 0.85; p.dir = -1; }
+            if (p.y < 38) { p.y = 38; p.vy = Math.abs(p.vy) * 0.35; }
+            if (p.y >= B.floorY) {
+              p.y = B.floorY;
+              if ((p.id === 'slime' || p.id === 'octo') && p.boingLeft > 0) {
+                p.boingLeft = 0; p.vy = -195; p.vx = p.dir * 75; p.squashT = 0.2;
+                spawnFx(p, '🫧', '#7dd3fc');
+              } else {
+                p.vy = 0; p.vx = 0; p.rot = 0;
+                p.squashT = 0.12; p.state = 'walk'; p.stateT = Math.max(p.stateT, 1.1);
+              }
+            }
+          } else if (p.state === 'fling' || (!onFloor && p.state !== 'fly' && p.state !== 'hover')) {
             p.vy += 980 * dt;
             p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
             p.vx *= Math.pow(0.7, dt);
@@ -621,14 +680,19 @@ const HomePet = (() => {
               else { p.vy = 0; p.vx = 0; p.vr = 0; p.rot = 0; p.state = 'idle'; p.stateT = 1.1 + Math.random() * 1.4; }
             }
           } else if (nearSnack) {
-            // 간식 발견 → 성격별 속도로 돌진!
+            // 간식 발견 → 성격별 속도로 돌진! 앞에 친구가 있으면 점프로 건너뜀
             p.state = 'walk';
             const dx = (nearSnack.x + 11) - (p.x + SIZE / 2);
             p.dir = dx >= 0 ? 1 : -1;
-            p.x = Math.max(8, Math.min(B.w - SIZE - 8, p.x + p.dir * (96 * spdMul) * dt));
-            p.y = B.floorY; p.rot *= Math.pow(0.02, dt);
-            p.bobT += dt * 17 * spdMul;
-            p.idleTotal = 0;
+            const rushMul = isAdhd ? spdMul * 1.25 : spdMul;
+            if (p.hopCd <= 0 && peerAhead(p, 48)) {
+              startHop(p, p.dir, 162 * Math.min(1.3, rushMul), 328);
+            } else {
+              p.x = Math.max(8, Math.min(B.w - SIZE - 8, p.x + p.dir * (96 * rushMul) * dt));
+              p.y = B.floorY; p.rot *= Math.pow(0.02, dt);
+              p.bobT += dt * 17 * rushMul;
+              p.idleTotal = 0;
+            }
           } else if (p.eatT > 0) {
             p.y = B.floorY; p.rot = Math.sin(now * 0.022) * 7; p.bobT += dt * 14;
           } else if (window.ytIsPlaying && p.hurtT <= 0 && p.angryT <= 0) {
@@ -636,34 +700,142 @@ const HomePet = (() => {
             p.bobT += dt * 12; p.noteCd -= dt;
             if (p.noteCd <= 0) { p.noteCd = 1.9 + Math.random(); spawnFx(p, Math.random() < 0.5 ? '♪' : '♫', '#ff5c8a'); }
             p.idleTotal = 0;
+          } else if (p.state === 'hover') {
+            // 우주냥 전용 자체 무중력 부양 기믹
+            p.stateT -= dt; p.bobT += dt * 3.8; p.idleTotal = 0;
+            p.x += p.dir * 28 * dt;
+            p.y = B.floorY - 56 + Math.sin(p.bobT) * 14;
+            p.rot = Math.sin(p.bobT * 0.7) * 18;
+            if (Math.random() < dt * 2.8) spawnFx(p, Math.random() < 0.5 ? '✦' : '🪐', '#38bdf8');
+            if (p.x < 16) { p.x = 16; p.dir = 1; }
+            if (p.x > B.w - SIZE - 16) { p.x = B.w - SIZE - 16; p.dir = -1; }
+            if (p.stateT <= 0) { p.state = 'hop'; p.vy = 10; p.vx = p.dir * 30; }
           } else if (p.state === 'fly' && p.doll && p.doll.wing) {
             p.stateT -= dt; p.bobT += dt * 9;
             p.x += p.dir * 42 * spdMul * dt;
             p.y = B.floorY - 46 + Math.sin(p.bobT) * 12;
             p.rot = p.dir * 8;
+            if ((p.id === 'phoenix' || p.id === 'dragon') && Math.random() < dt * 5.5) spawnFx(p, '🔥', p.id === 'phoenix' ? '#ff5a36' : '#34d399');
             if (p.x < 16) { p.x = 16; p.dir = 1; }
             if (p.x > B.w - SIZE - 16) { p.x = B.w - SIZE - 16; p.dir = -1; }
             if (p.stateT <= 0) { p.state = 'fling'; p.vy = 0; p.rot = 0; }
           } else {
             p.y = B.floorY; p.rot *= Math.pow(0.02, dt);
             p.idleTotal += dt; p.stateT -= dt;
-            if (p.idleTotal > sleepSec && p.state !== 'sleep' && p.hurtT <= 0 && p.angryT <= 0) {
+
+            // 캐릭터별 고유 특수 기믹 AI (유령 투명화·순간이동 / 우주냥 무중력 부양 / 카피바라 온천김 / 개구리 대점프 / 젤리·문어 탄성 바운스)
+            if (!isAdhd && p.hurtT <= 0 && p.angryT <= 0) {
+              p.gimmickCd -= dt;
+              if (p.gimmickCd <= 0) {
+                if (p.id === 'ghost' && p.state !== 'sleep' && p.ghostT <= 0) {
+                  p.ghostT = 2.5; p.ghostWarped = false;
+                  p.gimmickCd = 6.5 + Math.random() * 4.5;
+                  spawnFx(p, '👻', '#c9c0ff');
+                  say(p, '스르륵... 투명 모드 👻', 1350);
+                } else if (p.id === 'astro' && p.state !== 'sleep') {
+                  p.state = 'hover'; p.stateT = 3.6 + Math.random() * 1.4;
+                  p.gimmickCd = 7.0 + Math.random() * 4.5;
+                  flashExpr(p, 'sparkle', 2.2);
+                  spawnFx(p, '🪐', '#38bdf8');
+                  say(p, '중력 해제... 우주 유영 중 🪐', 1800);
+                } else if (p.id === 'capy' && (p.state === 'sleep' || p.state === 'idle')) {
+                  p.gimmickCd = 2.6 + Math.random() * 1.6;
+                  spawnFx(p, Math.random() < 0.65 ? '♨️' : '🍊', '#ff8c1a');
+                } else if (p.id === 'frog' && p.state === 'walk' && p.hopCd <= 0) {
+                  p.gimmickCd = 3.6 + Math.random() * 2.4;
+                  startHop(p, p.dir, 178, 378);
+                  if (Math.random() < 0.45) say(p, '개굴! 포물선 최적 각도 🐸', 1400);
+                } else if ((p.id === 'slime' || p.id === 'octo') && p.state === 'walk' && p.hopCd <= 0) {
+                  p.gimmickCd = 4.6 + Math.random() * 3.0;
+                  p.boingLeft = 1;
+                  startHop(p, p.dir, 130, 295);
+                  spawnFx(p, '🫧', '#7dd3fc');
+                } else {
+                  p.gimmickCd = 3.5 + Math.random() * 2.5;
+                }
+              }
+            }
+
+            // ADHD 전용 산만·우다다 행동 AI (길동이)
+            if (isAdhd && p.hurtT <= 0) {
+              if (p.state === 'sleep') {
+                p.adhdSleepT += dt;
+                if (p.adhdSleepT > 2.2) {
+                  p.adhdSleepT = 0; setBadge(p, '');
+                  startHop(p, Math.random() < 0.5 ? -1 : 1, 135, 260);
+                  flashExpr(p, 'shock', 1.2);
+                  say(p, '헉! 나 지금 자면 안 되는데!! ⚡', 1700);
+                }
+              } else {
+                p.adhdSleepT = 0;
+                p.adhdCd -= dt;
+                if (p.adhdCd <= 0) {
+                  p.adhdCd = 1.7 + Math.random() * 1.9;
+                  const r = Math.random();
+                  if (r < 0.32) {
+                    p.zoomT = 1.8 + Math.random() * 1.1;
+                    p.state = 'walk'; p.stateT = p.zoomT;
+                    flashExpr(p, 'sparkle', 1.8);
+                    spawnFx(p, '⚡', '#ffd60a');
+                    if (Math.random() < 0.55) say(p, pick(['우다다다다!! ⚡', '브레이크 고장!! 🐾', '도파민 폭주 중!! ⚡']), 1400);
+                  } else if (r < 0.58) {
+                    p.dir *= -1;
+                    startHop(p, p.dir, 130, 245);
+                    flashExpr(p, 'shock', 1.2);
+                    if (Math.random() < 0.6) say(p, pick(['어?! 저기 뭐 지나갔어?!', '아 맞다 뭐 하려 했지?!', '잠깐! 반대편에 뭐가!!']), 1500);
+                  } else if (r < 0.82) {
+                    startHop(p, p.dir, 150, 335);
+                    if (Math.random() < 0.48) p.flipT = 0.62;
+                    flashExpr(p, 'sparkle', 1.3);
+                    spawnFx(p, '✨', '#ffd60a');
+                  } else {
+                    p.state = 'idle'; p.stateT = 0.7;
+                    flashExpr(p, 'deadpan', 0.8);
+                  }
+                }
+              }
+            }
+
+            if (p.state === 'hop' || p.state === 'hover') {
+              // 위 기믹/ADHD 분기에서 방금 점프·부양 진입
+            } else if (p.idleTotal > sleepSec && p.state !== 'sleep' && p.hurtT <= 0 && p.angryT <= 0 && p.zoomT <= 0) {
               p.state = 'sleep'; setBadge(p, 'Zzz');
             } else if (p.state === 'walk') {
-              p.x += p.dir * (30 * spdMul) * dt; p.bobT += dt * 11 * spdMul;
-              if (p.x <= 14) { p.x = 14; p.dir = 1; }
-              else if (p.x >= B.w - SIZE - 14) { p.x = B.w - SIZE - 14; p.dir = -1; }
-              if (p.stateT <= 0) {
-                if (p.doll && p.doll.wing && Math.random() < 0.3) {
-                  p.state = 'fly'; p.stateT = 3.0; say(p, '날개 펼쳐서 슝~ 🪽', 1300);
-                } else {
-                  p.state = 'idle'; p.stateT = 1.5 + Math.random() * 2.2;
+              const zoomMul = p.zoomT > 0 ? 2.15 : 1;
+              const frontPeer = p.hopCd <= 0 ? peerAhead(p, 44) : null;
+              if (frontPeer && (frontPeer.state === 'sleep' || p.zoomT > 0 || greetCd > 0 || Math.random() < 0.65)) {
+                startHop(p, p.dir, 152 * Math.min(1.3, spdMul), 325);
+                if (isAdhd) spawnFx(p, '⚡', '#ffd60a');
+              } else {
+                p.x += p.dir * (30 * spdMul * zoomMul) * dt; p.bobT += dt * 11 * spdMul * (p.zoomT > 0 ? 1.5 : 1);
+                if (p.zoomT > 0 && Math.random() < dt * 4.5) spawnFx(p, '⚡', '#ffd60a');
+                if (p.x <= 14 || p.x >= B.w - SIZE - 14) {
+                  const bounceDir = p.x <= 14 ? 1 : -1;
+                  p.x = p.x <= 14 ? 14 : (B.w - SIZE - 14);
+                  p.dir = bounceDir;
+                  if (p.zoomT > 0) {
+                    startHop(p, bounceDir, 155, 240);
+                  } else if ((p.id === 'cat' || p.id === 'bcat') && p.hopCd <= 0 && Math.random() < 0.6) {
+                    // 고양이·검은 고양이 전용 벽 차기 파쿠르!
+                    startHop(p, bounceDir, 182, 345);
+                    p.flipT = 0.62;
+                    flashExpr(p, 'smug', 1.5);
+                    spawnFx(p, '✨', '#a78bfa');
+                    say(p, p.id === 'bcat' ? '최단 경로 파쿠르.' : '벽쯤이야.', 1400);
+                  }
+                }
+                if (p.stateT <= 0 && p.zoomT <= 0 && p.state === 'walk') {
+                  if (p.doll && p.doll.wing && Math.random() < 0.3) {
+                    p.state = 'fly'; p.stateT = 3.0; say(p, '날개 펼쳐서 슝~ 🪽', 1300);
+                  } else {
+                    p.state = 'idle'; p.stateT = isAdhd ? (0.4 + Math.random() * 0.6) : (1.5 + Math.random() * 2.2);
+                  }
                 }
               }
             } else if (p.state === 'idle' && p.stateT <= 0) {
               p.state = 'walk';
-              if (Math.random() < 0.48) p.dir *= -1;
-              p.stateT = 2.0 + Math.random() * 3.0;
+              if (Math.random() < (isAdhd ? 0.65 : 0.48)) p.dir *= -1;
+              p.stateT = isAdhd ? (1.2 + Math.random() * 1.4) : (2.0 + Math.random() * 3.0);
             }
           }
         }
@@ -693,12 +865,14 @@ const HomePet = (() => {
       setMood(p, mood);
     }
 
-    // 3) 펫끼리 충돌 & MBTI 케미 티키타카 대화 (최대 4마리 → 최대 6쌍, 초경량)
+    // 3) 펫끼리 충돌 & MBTI/ADHD 케미 티키타카 대화 (점프 중인 펫은 머리 위로 통과)
     for (let i = 0; i < pets.length; i++) {
       for (let j = i + 1; j < pets.length; j++) {
         const a = pets[i], b = pets[j];
         if (a.dragging || b.dragging) continue;
+        if (!isZero && (a.state === 'hop' || b.state === 'hop' || a.state === 'fly' || b.state === 'fly' || a.state === 'hover' || b.state === 'hover' || a.ghostT > 0 || b.ghostT > 0)) continue;
         const dx = (b.x - a.x), dy = (b.y - a.y);
+        if (!isZero && Math.abs(dy) > 22 && a.state !== 'fling' && b.state !== 'fling') continue;
         const d = Math.hypot(dx, dy) || 0.1, minD = 32;
         if (d < minD) {
           const nx = dx / d, ny = dy / d, push = (minD - d) * 0.5;
@@ -721,7 +895,16 @@ const HomePet = (() => {
             const pa = personaOf(a), pb = personaOf(b);
             const ma = (pa && pa.mbti) || 'ENFP', mb = (pb && pb.mbti) || 'ISFP';
             let lineA, lineB, moodA = 'happy', moodB = 'happy';
-            if (ma[0] !== mb[0]) {
+            if (ma === 'ADHD' || mb === 'ADHD') {
+              const adhdPet = ma === 'ADHD' ? a : b, otherPet = ma === 'ADHD' ? b : a;
+              const otherM = (personaOf(otherPet) && personaOf(otherPet).mbti) || 'ISFP';
+              flashExpr(adhdPet, 'sparkle', 1.9);
+              flashExpr(otherPet, otherM[2] === 'T' ? 'deadpan' : 'shock', 1.9);
+              say(adhdPet, '야야 우다다 같이!! 어 잠깐 저기 뭐야?! ⚡', 1700);
+              setTimeout(() => say(otherPet, otherM[2] === 'T' ? '정신 사나워... 동선 예측 불가' : '잠깐만 숨 좀 쉬고 뛰어 💧', 1850), 520);
+              spawnFx(adhdPet, '⚡', '#ffd60a');
+              startHop(adhdPet, otherPet.x >= adhdPet.x ? 1 : -1, 165, 330);
+            } else if (ma[0] !== mb[0]) {
               // E와 I의 극과 극 케미
               const ePet = ma[0] === 'E' ? a : b, iPet = ma[0] === 'E' ? b : a;
               flashExpr(ePet, 'sparkle', 1.8); flashExpr(iPet, 'shy', 2.0);
@@ -749,6 +932,10 @@ const HomePet = (() => {
               say(a, lineA, 1500); setTimeout(() => say(b, lineB, 1600), 500);
               spawnFx(b, '♥', '#ff5c8a');
             }
+          } else if (a.state === 'walk' && a.hopCd <= 0) {
+            startHop(a, b.x >= a.x ? 1 : -1, 155, 320);
+          } else if (b.state === 'walk' && b.hopCd <= 0) {
+            startHop(b, a.x >= b.x ? 1 : -1, 155, 320);
           }
         }
       }
@@ -767,6 +954,8 @@ const HomePet = (() => {
 
       p.el.classList.toggle('is-hurt', p.hurtT > 0);
       p.el.classList.toggle('is-grab', !!(p.dragging && p.drag && p.drag.grabSaid));
+      p.el.classList.toggle('is-hop', p.state === 'hop' || p.state === 'hover');
+      p.el.classList.toggle('is-ghost', p.ghostT > 0);
       p.el.style.transform = `translate3d(${(p.x + angryJitter).toFixed(1)}px, ${(p.y + walkBounce + danceBounce).toFixed(1)}px, 0)`;
       if (p.bodyEl) p.bodyEl.style.transform = `rotate(${(p.rot + flipRot).toFixed(1)}deg) scale(${sx.toFixed(2)}, ${sy.toFixed(2)})`;
     }

@@ -50,7 +50,7 @@ tick(); setInterval(tick, 10000);
 /* ---------- 잠금화면 ---------- */
 function renderLock() {
   const open = isUnlocked();
-  $('lockStart').textContent = open ? '▲ 탭해서 열기' : '▲ 탭해서 등반 시작';
+  $('lockStart').textContent = open ? '▲ 탭해서 열기' : '▲ 에베레스트 올라서 잠금 풀기';
   const art = $('lockArt');
   if (!art) return;
   const doll = window.Dolls && Dolls.avatar();
@@ -76,7 +76,7 @@ function renderLock() {
   if (lp) lp.onclick = () => { Sound.sfx('pop'); lp.classList.remove('pop'); void lp.offsetWidth; lp.classList.add('pop'); };
 }
 $('lockStart').onclick = () => { if (isUnlocked()) show('home'); else startClimb('lock'); };
-$('lockPinBtn').onclick = () => { pin = ''; drawPin(); $('pinMsg').textContent = '정상에서 받은 번호를 입력하세요'; show('pin'); };
+$('lockPinBtn').onclick = () => { pin = ''; drawPin(); $('pinMsg').textContent = '에베레스트 정상(8,848m)에서 받은 번호를 입력하세요'; show('pin'); };
 
 /* ---------- 비밀번호 ---------- */
 let pin = '';
@@ -100,7 +100,7 @@ function pressPin(k) {
 function checkPin() {
   if (pin === PASSWORD) { unlock(); return; }
   pin = ''; drawPin(); Sound.sfx('hit');
-  $('pinMsg').textContent = '번호가 달라요. 정상에 도착하면 알려줘요.';
+  $('pinMsg').textContent = '번호가 달라요. 에베레스트 정상에 도착하면 알려줘요.';
   $('pinDots').classList.remove('shake'); void $('pinDots').offsetWidth; $('pinDots').classList.add('shake');
 }
 $('pinBack').onclick = () => show('lock');
