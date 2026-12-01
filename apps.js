@@ -617,13 +617,13 @@ const APPS = {
               <button class="rec-add-btn" id="mAddBtn">${openForm ? '닫기' : '+ 곡 추천'}</button>
             </div>
             ${openForm ? `<div class="rec-panel">
+              <label class="field">곡명<input id="rTitle" maxlength="60" placeholder="곡명만 입력해도 자동 추가" autocomplete="off"></label>
+              <label class="field">가수<input id="rArtist" maxlength="40" placeholder="선택" autocomplete="off"></label>
+              <label class="field">한마디<input id="rNote" maxlength="100" placeholder="선택" autocomplete="off"></label>
               <label class="field">유튜브 링크 <a class="yt-find-link" id="rFindYt" href="https://www.youtube.com/" target="_blank" rel="noopener">YouTube ↗</a>
-                <input id="rUrl" maxlength="180" placeholder="링크 붙여넣기 (자동 입력)" autocomplete="off">
+                <input id="rUrl" maxlength="180" placeholder="선택 · 특정 영상 링크 붙여넣기" autocomplete="off">
               </label>
               <p class="yt-auto-msg hidden" id="rAutoMsg"></p>
-              <label class="field">곡명<input id="rTitle" maxlength="60" placeholder="직접 입력 가능" autocomplete="off"></label>
-              <label class="field">가수<input id="rArtist" maxlength="40" placeholder="예: 비비" autocomplete="off"></label>
-              <label class="field">한마디<input id="rNote" maxlength="100" placeholder="선택" autocomplete="off"></label>
               <input id="rTrap" class="trap" tabindex="-1" autocomplete="off" aria-hidden="true">
               <p class="err" id="rErr"></p>
               <button class="btn" id="rSend">등록</button>
@@ -697,9 +697,9 @@ const APPS = {
               const ytUrl = $('rUrl').value.trim();
               const vid = parseYtId(ytUrl);
               const title = $('rTitle').value.trim(), artist = $('rArtist').value.trim(), note = $('rNote').value.trim();
-              if (!title && !vid) { $('rErr').textContent = '유튜브 링크나 노래 제목을 넣어 주세요.'; $('rUrl').focus(); return; }
+              if (!title && !vid) { $('rErr').textContent = '곡명이나 유튜브 링크를 넣어 주세요.'; $('rTitle').focus(); return; }
               if (ytUrl && !vid) { $('rErr').textContent = '올바른 YouTube 링크가 아닌 것 같아요.'; $('rUrl').focus(); return; }
-              $('rSend').disabled = true; $('rSend').textContent = '올리는 중…';
+              $('rSend').disabled = true; $('rSend').textContent = vid ? '등록 중…' : '곡 찾는 중…';
               try {
                 const r = await fetch('/api/guestbook', {
                   method: 'POST',
