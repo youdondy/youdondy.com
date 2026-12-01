@@ -239,8 +239,8 @@ const Mini = (() => {
   const BGM_GROUP = {
     climb: 'heaven', orbit: 'heaven', stairs: 'heaven', bounce: 'heaven', chop: 'heaven', rope: 'heaven', snake: 'heaven', drill: 'heaven', curl: 'heaven', hop: 'heaven', flip: 'heaven',
     dodge: 'action', bullet: 'action', stars: 'action', mole: 'action', target: 'action', arrow: 'action', react: 'action', brick: 'action',
-    crane: 'puzzle', planet: 'puzzle', bubble: 'puzzle', stack: 'puzzle', match: 'puzzle', memory: 'puzzle', maze: 'puzzle',
-    beat: null, // 리듬 게임은 자체 멜로디 유지
+    crane: 'puzzle', gacha: 'puzzle', color: 'puzzle', planet: 'puzzle', bubble: 'puzzle', stack: 'puzzle', match: 'puzzle', memory: 'puzzle', maze: 'puzzle',
+    beat: null, pitch: null, // 리듬·절대음감은 자체 사운드 유지
   };
   let runT = 0;
   function begin() {

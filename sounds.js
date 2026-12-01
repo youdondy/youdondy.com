@@ -474,6 +474,25 @@ const Sound = (() => {
   function sfx(name) { if (sfxOn) play(name); }
   // 순서 기억 게임의 패드 소리
   function tone(f, d) { whenReady(a => beep(a, master, a.currentTime, f, 0, d, 'triangle', 0.075), () => playFallback('tone-' + f + '-' + d, d + 0.05, (oc, dest) => beep(oc, dest, 0, f, 0, d, 'triangle', 0.075))); }
+  // 절대음감용 맑은 피아노/벨 합성음 (기본음 + 2·3배음으로 폰 스피커에서도 음정이 또렷하게 들림)
+  function buildPiano(a, out, t, f, dur) {
+    const d = dur || 0.72;
+    const layers = [[1, 'triangle', 0.24, d], [2, 'sine', 0.11, d * 0.75], [3, 'sine', 0.045, d * 0.45]];
+    layers.forEach(([mul, wave, peak, len]) => {
+      const o = a.createOscillator(), g = a.createGain();
+      o.type = wave;
+      o.frequency.setValueAtTime(f * mul, t);
+      g.gain.setValueAtTime(0.0005, t);
+      g.gain.linearRampToValueAtTime(peak, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0006, t + len);
+      o.connect(g).connect(out);
+      o.start(t); o.stop(t + len + 0.03);
+    });
+  }
+  function piano(f, d) {
+    const dur = d || 0.72;
+    whenReady(a => buildPiano(a, master, a.currentTime, f, dur), () => playFallback('piano-' + Math.round(f), dur + 0.06, (oc, dest) => buildPiano(oc, dest, 0, f, dur)));
+  }
 
   // 설정 화면에 보여 줄 소리 상태
   function status() {
@@ -483,7 +502,7 @@ const Sound = (() => {
   }
 
   return {
-    KINDS, noise, stopNoise, track, tone, sfx, status,
+    KINDS, noise, stopNoise, track, tone, piano, sfx, status,
     bgmStart, bgmIntensity, bgmStop, setBgm, syncBgm,
     onBgmChange: (fn) => { bgmListeners.add(fn); return () => bgmListeners.delete(fn); },
     get bgmOn() { return bgmOn; }, get bgmActive() { return !!bgmTheme; },

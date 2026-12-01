@@ -43,7 +43,6 @@ input::placeholder, textarea::placeholder { color: var(--sub); opacity: .8; }
   body { background: var(--bg); }
   .phone { width: 100vw; height: 100dvh; aspect-ratio: auto; border: 0; border-radius: 0; box-shadow: none; }
   .dock { margin-bottom: calc(28px + env(safe-area-inset-bottom, 0px)); }
-  .home-pet { bottom: calc(112px + env(safe-area-inset-bottom, 0px)); }
   .home-bar { bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
 }
 
@@ -152,17 +151,26 @@ body.dark .ls-hill { fill: rgba(255,255,255,.08); }
 .phone.dimmed { filter: brightness(.86); transition: filter .5s; }
 body.dark .status-bat:hover { background: rgba(255,255,255,.12); }
 
-/* 홈 화면 돌아다니는 인형 펫 */
+/* 홈 화면 살아있는 인터랙션 펫 (드래그·던지기·충돌·쓰다듬기·춤·졸기) */
 .home-pet {
-  position: absolute; left: 0; bottom: 112px; z-index: 6; width: 38px; height: 38px;
-  cursor: pointer; user-select: none; -webkit-user-select: none; will-change: transform;
+  position: absolute; left: 0; top: 0; z-index: 8; width: 42px; height: 42px;
+  cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; will-change: transform;
 }
-.home-pet .pet-body { width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; filter: drop-shadow(0 2px 3px rgba(0,0,0,.18)); transition: transform .12s; }
-.home-pet .pet-body svg { width: 34px; height: 34px; display: block; }
-.home-pet.hop .pet-body { animation: petHop .42s cubic-bezier(.25,1.4,.4,1); }
-@keyframes petHop { 0%, 100% { transform: translateY(0) scale(1); } 45% { transform: translateY(-16px) scale(1.08, .94); } }
+.home-pet.is-grab { cursor: grabbing; z-index: 12; }
+.home-pet .pet-body { width: 42px; height: 42px; display: flex; align-items: center; justify-content: center; filter: drop-shadow(0 3px 4px rgba(0,0,0,.2)); will-change: transform; }
+.home-pet .pet-body svg { width: 38px; height: 38px; display: block; pointer-events: none; }
+.home-pet.is-hurt .pet-body { filter: drop-shadow(0 0 6px rgba(255,90,54,.65)); }
+.home-pet .pet-badge {
+  position: absolute; left: 50%; top: -16px; transform: translateX(-50%) scale(.8);
+  font-size: 11px; font-weight: 800; color: #ff5a36; text-shadow: 0 1px 4px rgba(255,255,255,.95);
+  white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .16s, transform .16s;
+}
+.home-pet .pet-badge.show { opacity: 1; transform: translateX(-50%) scale(1); }
+.home-pet .pet-fx { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+.home-pet .pet-p { position: absolute; top: -6px; font-size: 13px; font-weight: 700; animation: petFloat .9s ease-out forwards; }
+@keyframes petFloat { 0% { opacity: 1; transform: translateY(0) scale(.8); } 100% { opacity: 0; transform: translateY(-28px) scale(1.2); } }
 .home-pet .pet-say {
-  position: absolute; left: 50%; bottom: 42px; transform: translateX(-50%) scale(.85);
+  position: absolute; left: 50%; bottom: 48px; transform: translateX(-50%) scale(.85);
   white-space: nowrap; padding: 5px 10px; border-radius: 12px;
   background: rgba(255,255,255,.94); color: #1a1a1a; font-size: 12px; font-weight: 700;
   box-shadow: 0 4px 12px rgba(0,0,0,.15); pointer-events: none;
@@ -170,6 +178,7 @@ body.dark .status-bat:hover { background: rgba(255,255,255,.12); }
 }
 .home-pet .pet-say.show { opacity: 1; transform: translateX(-50%) scale(1); }
 body.dark .home-pet .pet-say { background: rgba(44,44,46,.95); color: #f2f2f7; }
+body.dark .home-pet .pet-badge { text-shadow: 0 1px 4px rgba(0,0,0,.9); }
 
 /* ===== 홈 ===== */
 .home { background: linear-gradient(180deg, #dbe9ff 0%, #f7f1ea 100%); }
@@ -873,9 +882,7 @@ body.dark .song-pill:not(.on), body.dark .song-yt { background: rgba(255,45,85,.
 .eq.paused i { animation-play-state: paused; opacity: .45; }
 .phone.yt-mini-on .app-body { padding-bottom: 92px; }
 .phone.yt-mini-on #appBody:has(.gtp-log) { padding-bottom: 86px; }
-.phone.yt-mini-home .home-pet { bottom: 170px; }
 @media (max-width: 520px) {
   .yt-mini { bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
   .yt-mini.home-pos { bottom: calc(116px + env(safe-area-inset-bottom, 0px)); }
-  .phone.yt-mini-home .home-pet { bottom: calc(170px + env(safe-area-inset-bottom, 0px)); }
 }
