@@ -19,7 +19,7 @@ const Mini = (() => {
     if (score === null || score === undefined) return 0;
     return d.medals.filter(m => d.lower ? score <= m : score >= m).length;
   }
-  const totalMedals = () => GAMES.reduce((n, g) => n + medal(g.id, best(g.id)), 0);
+  const totalMedals = () => GAMES.reduce((n, g) => n + (g.hidden ? 0 : medal(g.id, best(g.id))), 0);
 
   /* ---------- 코인: 인형뽑기에 쓴다. 매일 3개 + 다른 게임에서 메달을 따면 그만큼 ---------- */
   const DAILY = 3;
@@ -238,8 +238,8 @@ const Mini = (() => {
   }
   const BGM_GROUP = {
     climb: 'heaven', orbit: 'heaven', stairs: 'heaven', bounce: 'heaven', chop: 'heaven', rope: 'heaven', snake: 'heaven', drill: 'heaven', curl: 'heaven', hop: 'heaven', flip: 'heaven',
-    dodge: 'action', bullet: 'action', stars: 'action', mole: 'action', target: 'action', arrow: 'action', react: 'action', brick: 'action',
-    crane: 'puzzle', gacha: 'puzzle', color: 'puzzle', planet: 'puzzle', bubble: 'puzzle', stack: 'puzzle', match: 'puzzle', memory: 'puzzle', maze: 'puzzle',
+    dodge: 'action', bullet: 'action', math: 'action', stars: 'action', mole: 'action', target: 'action', arrow: 'action', react: 'action', brick: 'action',
+    crane: 'puzzle', gacha: 'puzzle', color: 'puzzle', stroop: 'puzzle', planet: 'puzzle', bubble: 'puzzle', stack: 'puzzle', match: 'puzzle', memory: 'puzzle', maze: 'puzzle',
     beat: null, pitch: null, // 리듬·절대음감은 자체 사운드 유지
   };
   let runT = 0;

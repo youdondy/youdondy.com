@@ -384,29 +384,31 @@ const APPS = {
   },
 
   game: {
-    name: '게임', desc: `미니게임 ${Mini.GAMES.length}종`, color: '#ff5a36', fg: '#fff',
+    name: '게임', desc: '미니게임 모음', color: '#ff5a36', fg: '#fff',
     svg: ICONS.game,
     render(b) {
       const CATS = [
         ['all', '전체'],
         ['heaven', '천국'],
         ['action', '액션'],
-        ['puzzle', '퍼즐·가챠'],
+        ['puzzle', '퍼즐·감각'],
       ];
       const GROUP = {
         climb: 'heaven', orbit: 'heaven', stairs: 'heaven', bounce: 'heaven', chop: 'heaven', rope: 'heaven', snake: 'heaven', drill: 'heaven', curl: 'heaven', hop: 'heaven', flip: 'heaven',
-        dodge: 'action', bullet: 'action', stars: 'action', mole: 'action', target: 'action', arrow: 'action', react: 'action', brick: 'action', beat: 'action',
-        crane: 'puzzle', gacha: 'puzzle', color: 'puzzle', pitch: 'puzzle', planet: 'puzzle', bubble: 'puzzle', stack: 'puzzle', match: 'puzzle', memory: 'puzzle', maze: 'puzzle',
+        dodge: 'action', bullet: 'action', math: 'action', stars: 'action', mole: 'action', target: 'action', arrow: 'action', react: 'action', brick: 'action', beat: 'action',
+        crane: 'puzzle', color: 'puzzle', pitch: 'puzzle', stroop: 'puzzle', planet: 'puzzle', bubble: 'puzzle', stack: 'puzzle', match: 'puzzle', memory: 'puzzle', maze: 'puzzle',
       };
       let tab = this._tab || 'all';
+      let avOpen = false;
       const draw = () => {
         this._tab = tab;
-        const total = Mini.GAMES.length * 3, got = Mini.totalMedals();
-        const list = tab === 'all' ? Mini.GAMES : Mini.GAMES.filter(g => (GROUP[g.id] || 'action') === tab);
-        b.innerHTML = `<div class="medal-sum"><span>모은 메달 · 코인 ${Mini.coins()}개</span><b>${got} / ${total}</b><div class="bar"><i style="width:${got / total * 100}%"></i></div></div>
-          ${avatarRow()}
+        const visibleGames = Mini.GAMES.filter(g => !g.hidden);
+        const total = visibleGames.length * 3, got = Mini.totalMedals();
+        const list = tab === 'all' ? visibleGames : visibleGames.filter(g => (GROUP[g.id] || 'action') === tab);
+        b.innerHTML = `<div class="medal-sum"><span>모은 메달 · 코인 ${Mini.coins()}개</span><b>${got} / ${total}</b><div class="bar"><i style="width:${total ? got / total * 100 : 0}%"></i></div></div>
+          ${avatarRow(avOpen)}
           <div class="seg gfilter" id="gFilter">${CATS.map(([k, label]) => {
-            const cnt = k === 'all' ? Mini.GAMES.length : Mini.GAMES.filter(g => (GROUP[g.id] || 'action') === k).length;
+            const cnt = k === 'all' ? visibleGames.length : visibleGames.filter(g => (GROUP[g.id] || 'action') === k).length;
             return `<button data-cat="${k}" class="${tab === k ? 'on' : ''}">${label} ${cnt}</button>`;
           }).join('')}</div>
           <div class="games">${list.map(g => {
@@ -420,9 +422,19 @@ const APPS = {
           }).join('')}</div>`;
         b.querySelectorAll('#gFilter [data-cat]').forEach(x => { x.onclick = () => { tab = x.dataset.cat; draw(); }; });
         b.querySelectorAll('.game-card').forEach(c => { c.onclick = () => playGame(c.dataset.id); });
-        $('avPick').onclick = () => $('avList').classList.toggle('hidden');
+        $('avPick').onclick = () => { avOpen = !avOpen; draw(); };
+        if ($('avGacha')) $('avGacha').onclick = () => playGame('gacha');
         b.querySelectorAll('#avList [data-av]').forEach(x => { x.onclick = () => { Dolls.setAvatar(x.dataset.av); draw(); }; });
-        if ($('avGo')) $('avGo').onclick = () => playGame('crane');
+        b.querySelectorAll('#avList [data-pet]').forEach(x => {
+          x.onclick = (e) => {
+            e.stopPropagation();
+            const res = Dolls.toggleHomePet(x.dataset.pet);
+            if (res.msg) toast(res.msg);
+            else toast(res.added ? '홈 화면에 꺼냈어요!' : '홈 화면에서 넣었어요');
+            draw();
+          };
+        });
+        if ($('avGo')) $('avGo').onclick = () => playGame('gacha');
       };
       draw();
     },
@@ -890,14 +902,25 @@ const APPS = {
   },
 };
 
-// 인형뽑기에서 뽑은 인형을 게임 캐릭터로 고른다
-function avatarRow() {
+// 인형뽑기·캡슐 가챠에서 뽑은 캐릭터 장착 + 홈 화면 다중 소환 (최대 4마리)
+function avatarRow(open) {
   const av = Dolls.avatar(), owned = Dolls.list.filter(p => Dolls.owned()[p.id]);
+  const homeIds = Dolls.homePetIds ? Dolls.homePetIds() : [];
   return `<div class="avatar-row"><div class="av">${av ? Dolls.svg(av, true) : '<span>기본</span>'}</div>
-      <div><b>${av ? av.name : '기본 캐릭터'}</b><span class="muted">${av ? av.fxName : '인형뽑기에서 획득'}</span></div><button id="avPick">바꾸기</button></div>
-    <div class="av-list hidden" id="avList">${owned.length
-      ? `<button data-av="" class="${av ? '' : 'on'}"><span>기본</span></button>` + owned.map(p => `<button data-av="${p.id}" class="${av && av.id === p.id ? 'on' : ''}">${Dolls.svg(p, true)}<span>${p.name}</span></button>`).join('')
-      : `<button class="btn" id="avGo">인형뽑기</button>`}</div>`;
+      <div><b>${av ? av.name : '기본 캐릭터'}</b><span class="muted">${av ? av.fxName : '캡슐에서 획득'} · 홈 ${homeIds.length}/${Dolls.MAX_HOME_PETS || 4}</span></div>
+      <div class="av-btns"><button id="avGacha" class="gacha-btn">캡슐 뽑기</button><button id="avPick">${open ? '닫기' : '바꾸기'}</button></div></div>
+    <div class="av-list${open ? '' : ' hidden'}" id="avList">${owned.length
+      ? `<p class="av-sub">탭: 게임 대표 변경 · 🏠 버튼: 홈 화면 동시 꺼내기 (최대 ${Dolls.MAX_HOME_PETS || 4}마리)</p>`
+        + `<div class="av-grid"><button data-av="" class="${av ? '' : 'on'}"><span>기본</span></button>`
+        + owned.map(p => {
+          const isAv = av && av.id === p.id;
+          const onHome = homeIds.includes(p.id);
+          return `<div class="av-tile${isAv ? ' on' : ''}">
+            <button data-av="${p.id}" class="av-main">${Dolls.svg(p, true)}<span>${p.name}</span></button>
+            <button data-pet="${p.id}" class="av-home${onHome ? ' on' : ''}" title="홈 화면 꺼내기">${onHome ? '🏠 ON' : '🏠'}</button>
+          </div>`;
+        }).join('') + `</div>`
+      : `<button class="btn" id="avGo">캡슐 뽑기</button>`}</div>`;
 }
 
 const DOCK = ['cal', 'light', 'web', 'settings'];
@@ -956,12 +979,13 @@ const WIDGETS = [
   },
   {
     html: () => {
-      const total = Mini.GAMES.length * 3, got = Mini.totalMedals(), pct = total ? Math.round(got / total * 100) : 0;
-      const dollCnt = window.Dolls ? Object.keys(Dolls.owned()).length : 0, dollTot = window.Dolls ? Dolls.list.length : 13;
+      const visCount = Mini.GAMES.filter(g => !g.hidden).length;
+      const total = visCount * 3, got = Mini.totalMedals(), pct = total ? Math.round(got / total * 100) : 0;
+      const dollCnt = window.Dolls ? Object.keys(Dolls.owned()).length : 0, dollTot = window.Dolls ? Dolls.list.length : 22;
       const av = window.Dolls && Dolls.avatar();
       const badge = av ? `<span class="w-av">${Dolls.svg(av, true)}</span>` : `<span class="w-ic"><svg viewBox="0 0 24 24" fill="none"><path d="M7 4h10v5a5 5 0 0 1-10 0V4Z" fill="#ffd60a"/><path d="M7 6H4a2 2 0 0 0 2 4h1M17 6h3a2 2 0 0 1-2 4h-1M12 14v4M9 19h6" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></span>`;
       return `<button class="widget dark game-w" id="wGame" aria-label="게임 열기">
-        <div class="w-top"><span>게임 ${Mini.GAMES.length}종</span>${badge}</div>
+        <div class="w-top"><span>게임 ${visCount}종</span>${badge}</div>
         <div class="w-mid"><b class="w-big">${got}<small>/${total}</small></b><span class="w-pct">${pct}%</span></div>
         <div class="w-prog"><i style="width:${pct}%"></i></div>
         <div class="w-chips"><span>🪙 ${Mini.coins()}</span><span>도감 ${dollCnt}/${dollTot}</span></div></button>`;

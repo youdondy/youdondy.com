@@ -151,15 +151,36 @@ body.dark .ls-hill { fill: rgba(255,255,255,.08); }
 .phone.dimmed { filter: brightness(.86); transition: filter .5s; }
 body.dark .status-bat:hover { background: rgba(255,255,255,.12); }
 
-/* 홈 화면 살아있는 인터랙션 펫 (드래그·던지기·충돌·쓰다듬기·춤·졸기) */
+/* 홈 화면 멀티 펫 레이어 + 간식 던지기 + 공용 표정 교체 */
+.home-pets { position: absolute; inset: 0; pointer-events: none; z-index: 8; overflow: visible; }
 .home-pet {
-  position: absolute; left: 0; top: 0; z-index: 8; width: 42px; height: 42px;
+  position: absolute; left: 0; top: 0; z-index: 8; width: 42px; height: 42px; pointer-events: auto;
   cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; will-change: transform;
 }
 .home-pet.is-grab { cursor: grabbing; z-index: 12; }
 .home-pet .pet-body { width: 42px; height: 42px; display: flex; align-items: center; justify-content: center; filter: drop-shadow(0 3px 4px rgba(0,0,0,.2)); will-change: transform; }
 .home-pet .pet-body svg { width: 38px; height: 38px; display: block; pointer-events: none; }
+.pet-body svg.has-mood .pet-face-def { opacity: 0; }
+.pet-body svg.dark-face { --fi: #fff7ed; }
 .home-pet.is-hurt .pet-body { filter: drop-shadow(0 0 6px rgba(255,90,54,.65)); }
+.pet-snack {
+  position: absolute; left: 0; top: 0; width: 22px; height: 22px; font-size: 18px; line-height: 22px; text-align: center;
+  pointer-events: none; z-index: 7; will-change: transform; filter: drop-shadow(0 2px 3px rgba(0,0,0,.22));
+}
+.pet-snack-btn {
+  position: absolute; right: 14px; bottom: 118px; z-index: 10;
+  width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  font-size: 17px; background: rgba(255,255,255,.78); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 3px 10px rgba(0,0,0,.14), inset 0 1px 0 rgba(255,255,255,.8);
+  transition: transform .12s, background .15s;
+}
+.pet-snack-btn:active { transform: scale(.88); }
+body.dark .pet-snack-btn { background: rgba(54,54,60,.82); box-shadow: 0 3px 10px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.12); }
+.phone.yt-mini-home .pet-snack-btn { bottom: 184px; }
+@media (max-width: 520px) {
+  .pet-snack-btn { bottom: calc(118px + env(safe-area-inset-bottom, 0px)); }
+  .phone.yt-mini-home .pet-snack-btn { bottom: calc(184px + env(safe-area-inset-bottom, 0px)); }
+}
 .home-pet .pet-badge {
   position: absolute; left: 50%; top: -16px; transform: translateX(-50%) scale(.8);
   font-size: 11px; font-weight: 800; color: #ff5a36; text-shadow: 0 1px 4px rgba(255,255,255,.95);
@@ -471,17 +492,27 @@ body.pixel .lock-time, body.pixel .w-big, body.pixel .big-time, body.pixel .calc
 .gtp-form button { width: 44px; height: 44px; border-radius: 50%; background: #6c5ce7; color: #fff; font-size: 18px; font-weight: 700; }
 .gtp-note { text-align: center; font-size: 11px; color: var(--sub); margin: 6px 0 0 !important; }
 
-/* 내 캐릭터 */
-.avatar-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 8px; border-radius: var(--r); background: var(--card); box-shadow: var(--shadow); }
-.avatar-row > div:nth-child(2) { flex: 1; display: flex; flex-direction: column; line-height: 1.4; }
-.avatar-row .av { width: 48px; height: 48px; border-radius: 12px; background: #f2f2f7; display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--sub); }
+/* 내 캐릭터 (캡슐 뽑기 + 홈 다중 소환) */
+.avatar-row { display: flex; align-items: center; gap: 10px; padding: 11px 12px; margin-bottom: 8px; border-radius: var(--r); background: var(--card); box-shadow: var(--shadow); }
+.avatar-row > div:nth-child(2) { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.35; }
+.avatar-row > div:nth-child(2) b, .avatar-row > div:nth-child(2) .muted { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.avatar-row .av { width: 46px; height: 46px; flex: none; border-radius: 12px; background: #f2f2f7; display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--sub); }
 .avatar-row .av svg { width: 36px; height: 36px; }
-.avatar-row > button { padding: 7px 14px; border-radius: 99px; background: #e8f1ff; color: var(--blue); font-size: 13px; font-weight: 600; }
-.av-list { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px; margin-bottom: 12px; border-radius: var(--r); background: var(--card); box-shadow: var(--shadow); }
-.av-list p { margin: 0 0 4px !important; font-size: 14px; color: var(--sub); }
-.av-list > button:not(.btn) { width: 64px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; border-radius: 12px; font-size: 11px; }
-.av-list > button:not(.btn) svg { width: 34px; height: 34px; }
-.av-list > button.on { background: #e8f1ff; box-shadow: inset 0 0 0 2px var(--blue); }
+.avatar-row .av-btns { display: flex; align-items: center; gap: 5px; flex: none; }
+.avatar-row .av-btns button { padding: 7px 11px; border-radius: 99px; background: #e8f1ff; color: var(--blue); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.avatar-row .av-btns .gacha-btn { background: linear-gradient(135deg, #f59e0b, #ef4444); color: #fff; }
+.av-list { display: flex; flex-direction: column; gap: 8px; padding: 10px; margin-bottom: 12px; border-radius: var(--r); background: var(--card); box-shadow: var(--shadow); }
+.av-sub { margin: 0 !important; font-size: 11.5px; color: var(--sub); }
+.av-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.av-grid > button[data-av=""] { display: flex; align-items: center; justify-content: center; min-height: 76px; border-radius: 12px; font-size: 12px; font-weight: 600; background: #f2f2f7; color: var(--sub); }
+.av-grid > button[data-av=""].on { background: #e8f1ff; color: var(--blue); box-shadow: inset 0 0 0 2px var(--blue); }
+.av-tile { display: flex; flex-direction: column; align-items: stretch; border-radius: 12px; background: #f6f6f9; overflow: hidden; }
+.av-tile.on { background: #e8f1ff; box-shadow: inset 0 0 0 2px var(--blue); }
+.av-main { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px 4px; font-size: 10.5px; font-weight: 600; color: var(--ink); }
+.av-main svg { width: 34px; height: 34px; display: block; }
+.av-main span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 2px; }
+.av-home { padding: 3px 2px 5px; font-size: 10px; font-weight: 700; color: var(--sub); border-top: 1px solid rgba(0,0,0,.06); background: transparent; }
+.av-home.on { background: #34c759; color: #fff; }
 
 /* ===== 다크 모드 ===== */
 body.dark { --ink: #f2f2f7; --sub: #98989f; --line: #38383a; --card: #1c1c1e; --bg: #000; --shadow: 0 1px 2px rgba(0,0,0,.4); }
@@ -493,7 +524,10 @@ body.dark .pin-pad button { background: rgba(58,58,60,.85); }
 body.dark .pin-dots i { border-color: var(--ink); } body.dark .pin-dots i.on { background: var(--ink); }
 body.dark { --panel: #2c2c2e; }
 body.dark .row { border-bottom-color: var(--line); }
-body.dark .row > button, body.dark .avatar-row > button { background: #1e3a5f; color: #8ec5ff; }
+body.dark .row > button, body.dark .avatar-row .av-btns button:not(.gacha-btn) { background: #1e3a5f; color: #8ec5ff; }
+body.dark .av-tile, body.dark .av-grid > button[data-av=""] { background: #2c2c2e; }
+body.dark .av-tile.on, body.dark .av-grid > button[data-av=""].on { background: #1e3a5f; }
+body.dark .av-home { border-top-color: rgba(255,255,255,.08); }
 body.dark .seg { background: #2c2c2e; } body.dark .seg button.on { background: #636366; }
 body.dark .calc button { background: #333336; } body.dark .calc .op { background: #ff9f0a; }
 body.dark .url, body.dark .photos div, body.dark .avatar-row .av { background: #2c2c2e; }
