@@ -754,18 +754,37 @@ const APPS = {
               oembedTimer = setTimeout(() => lookupUrl(val), 250);
             };
 
+            const SONG_BAD_RE = /시발|씨발|ㅅㅂ|ㅆㅂ|병신|ㅂㅅ|개새끼|지랄|ㅈㄹ|좆|존나|미친놈|미친년|느금|애미|창녀|걸레|섹스|야동|포르노|fuck|shit|bitch|asshole|porn/i;
+            const normSong = (s) => String(s || '').toLowerCase().replace(/[\s\-_()[\]'".,!?~]+/g, '');
+
             $('rSend').onclick = async () => {
               let ytUrl = $('rUrl').value.trim();
               let vid = parseYtId(ytUrl);
               const title = $('rTitle').value.trim(), note = $('rNote').value.trim();
               let artist = $('rArtist').value.trim();
+              $('rErr').textContent = '';
               if (!title && !vid) { $('rErr').textContent = '곡명이나 유튜브 링크를 넣어 주세요.'; $('rTitle').focus(); return; }
               if (ytUrl && !vid) { $('rErr').textContent = '올바른 YouTube 링크가 아닌 것 같아요.'; $('rUrl').focus(); return; }
+              if (SONG_BAD_RE.test([title, artist, note].join(' '))) { $('rErr').textContent = '부적절한 표현은 등록할 수 없어요.'; $('rTitle').focus(); return; }
+              if (/https?:\/\/|www\./i.test(title) || /https?:\/\/|www\./i.test(note)) { $('rErr').textContent = '링크는 유튜브 링크 칸에만 넣어 주세요.'; $('rUrl').focus(); return; }
+              if (!vid) {
+                const compact = title.replace(/\s+/g, '');
+                if (compact.length < 2 || /^[ㄱ-ㅎㅏ-ㅣ0-9\W_]+$/.test(compact) || /^(.)\1{2,}$/.test(compact)) {
+                  $('rErr').textContent = '올바른 곡명을 2글자 이상 입력해 주세요.'; $('rTitle').focus(); return;
+                }
+              }
+              const nt = normSong(title);
+              if (list.some(x => (vid && parseYtId(x.videoId) === vid) || (nt && nt.length >= 2 && normSong(x.title) === nt))) {
+                $('rErr').textContent = '이미 플레이리스트에 있는 곡이에요.'; return;
+              }
               $('rSend').disabled = true; $('rSend').textContent = vid ? '등록 중…' : '곡 찾는 중…';
               try {
                 if (!vid && title) {
                   const found = await resolveYtByQuery(title, artist);
                   if (found && found.videoId) {
+                    if (list.some(x => parseYtId(x.videoId) === found.videoId)) {
+                      throw Object.assign(new Error('dup'), { msg: '이미 플레이리스트에 있는 곡이에요.' });
+                    }
                     vid = found.videoId;
                     ytUrl = 'https://youtu.be/' + vid;
                     if (!artist && found.artist) artist = found.artist;
@@ -776,9 +795,10 @@ const APPS = {
                   headers: { 'content-type': 'application/json' },
                   body: JSON.stringify({ kind: 'song', title, artist, message: note, ytUrl, website: $('rTrap').value }),
                 });
-                if (r.status === 429) throw Object.assign(new Error('slow'), { code: 'slow' });
-                if (!r.ok) throw new Error('server');
                 const res = await r.json().catch(() => ({}));
+                if (r.status === 429) throw Object.assign(new Error('slow'), { msg: res.reason || '조금 뒤에 다시 보내 주세요. (1분에 한 번)' });
+                if (r.status === 400 || r.status === 409) throw Object.assign(new Error('reject'), { msg: res.reason || '등록할 수 없는 내용이에요.' });
+                if (!r.ok) throw new Error('server');
                 const added = (res && res.song) || { id: 'local-' + Date.now(), title: title || 'YouTube 추천곡', artist, note, videoId: vid, at: new Date().toISOString() };
                 if (!parseYtId(added.videoId) && vid) added.videoId = vid;
                 list = songListCache = applyResolvedToList([added, ...list.filter(x => x.id !== added.id)].slice(0, 40));
@@ -789,7 +809,8 @@ const APPS = {
                 else draw();
               } catch (e) {
                 $('rSend').disabled = false; $('rSend').textContent = '등록';
-                $('rErr').innerHTML = e.code === 'slow' ? '조금 뒤에 다시 보내 주세요. (1분에 한 번)' : '지금은 서버에 연결할 수 없어요. <button class="link" id="rMail">메일로 보내기</button>';
+                if (e.msg) { $('rErr').textContent = e.msg; return; }
+                $('rErr').innerHTML = '지금은 서버에 연결할 수 없어요. <button class="link" id="rMail">메일로 보내기</button>';
                 if ($('rMail')) $('rMail').onclick = () => openApp('mail');
               }
             };
