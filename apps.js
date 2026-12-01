@@ -73,16 +73,9 @@ let ytResolvedMap = {};
 try { ytResolvedMap = JSON.parse(store.get('yd.ytResolved') || '{}') || {}; } catch { ytResolvedMap = {}; }
 const ytResolving = new Set();
 function saveYtResolved() { try { store.set('yd.ytResolved', JSON.stringify(ytResolvedMap)); } catch {} }
-// KV 영구 삭제 전까지 장난/테스트곡 화면 숨김 목록
-const HIDDEN_SONG_IDS = new Set([
-  'song:2026-12-01T11:49:18.150Z:26905eb2', // 설사
-  'song:2026-12-01T11:48:17.168Z:dbd8b446', // 컷두
-  'song:2026-12-01T11:47:09.051Z:eca134c6', // 게이
-  'song:2026-12-01T11:21:50.528Z:6085cca6', // 육군가
-]);
 function applyResolvedToList(arr) {
   if (!Array.isArray(arr)) return [];
-  return arr.filter(s => s && !HIDDEN_SONG_IDS.has(s.id)).map(s => {
+  return arr.filter(Boolean).map(s => {
     if (!s || parseYtId(s.videoId)) return s;
     const key = [s.title, s.artist].filter(Boolean).join(' ').trim();
     const hit = key && ytResolvedMap[key];
