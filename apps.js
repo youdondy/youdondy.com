@@ -69,9 +69,60 @@ function parseYtId(input) {
     return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : '';
   } catch { return ''; }
 }
+let ytResolvedMap = {};
+try { ytResolvedMap = JSON.parse(store.get('yd.ytResolved') || '{}') || {}; } catch { ytResolvedMap = {}; }
+const ytResolving = new Set();
+function saveYtResolved() { try { store.set('yd.ytResolved', JSON.stringify(ytResolvedMap)); } catch {} }
+function applyResolvedToList(arr) {
+  if (!Array.isArray(arr)) return [];
+  return arr.map(s => {
+    if (!s || parseYtId(s.videoId)) return s;
+    const key = [s.title, s.artist].filter(Boolean).join(' ').trim();
+    const hit = key && ytResolvedMap[key];
+    if (hit && parseYtId(hit.videoId)) {
+      return { ...s, videoId: parseYtId(hit.videoId), artist: s.artist || hit.artist || '' };
+    }
+    return s;
+  });
+}
+async function resolveYtByQuery(title, artist) {
+  const q = [title, artist].filter(Boolean).join(' ').trim();
+  if (!q) return null;
+  if (ytResolvedMap[q] && parseYtId(ytResolvedMap[q].videoId)) return ytResolvedMap[q];
+  try {
+    const r = await fetch('/api/ytsearch?q=' + encodeURIComponent(q));
+    if (!r.ok) return null;
+    const j = await r.json();
+    const vid = parseYtId(j && j.videoId);
+    if (!vid) return null;
+    const hit = { videoId: vid, artist: (j.artist || '').slice(0, 40) };
+    ytResolvedMap[q] = hit;
+    saveYtResolved();
+    return hit;
+  } catch { return null; }
+}
+function hydrateMissingSongs(arr) {
+  if (!Array.isArray(arr)) return;
+  arr.forEach(s => {
+    if (!s || parseYtId(s.videoId) || !s.title) return;
+    const q = [s.title, s.artist].filter(Boolean).join(' ').trim();
+    if (!q || ytResolving.has(q)) return;
+    ytResolving.add(q);
+    resolveYtByQuery(s.title, s.artist).then(hit => {
+      if (!hit || !hit.videoId) return;
+      s.videoId = hit.videoId;
+      if (!s.artist && hit.artist) s.artist = hit.artist;
+      if (Array.isArray(songListCache)) {
+        songListCache = applyResolvedToList(songListCache);
+        store.set('yd.songsCache', JSON.stringify(songListCache.slice(0, 40)));
+      }
+      if (currentApp === 'music' && musicRedraw) musicRedraw();
+    }).finally(() => ytResolving.delete(q));
+  });
+}
 function loadCachedSongs() {
-  if (Array.isArray(songListCache)) return songListCache;
-  try { return JSON.parse(store.get('yd.songsCache') || store.get('yd.songsSent') || '[]'); }
+  if (Array.isArray(songListCache)) return applyResolvedToList(songListCache);
+  try { return applyResolvedToList(JSON.parse(store.get('yd.songsCache') || store.get('yd.songsSent') || '[]')); }
   catch { return []; }
 }
 function playableSongs() {
@@ -175,8 +226,17 @@ function playYtSong(song) {
   if (!song) return;
   const vid = parseYtId(song.videoId);
   if (!vid) {
-    toast('유튜브 링크가 없는 곡이라 YouTube 검색으로 열어요');
-    window.open(ytSearchUrl(song.title, song.artist), '_blank', 'noopener');
+    toast('곡을 찾는 중…');
+    resolveYtByQuery(song.title, song.artist).then(hit => {
+      if (hit && hit.videoId) {
+        song.videoId = hit.videoId;
+        if (!song.artist && hit.artist) song.artist = hit.artist;
+        playYtSong(song);
+      } else {
+        toast('재생 가능한 영상을 찾지 못해 YouTube 검색으로 열어요');
+        window.open(ytSearchUrl(song.title, song.artist), '_blank', 'noopener');
+      }
+    });
     return;
   }
   Sound.stopNoise();
@@ -560,9 +620,10 @@ const APPS = {
           .then(r => r.ok ? r.json() : Promise.reject())
           .then(j => {
             if (!Array.isArray(j.songs)) return;
-            list = songListCache = j.songs;
+            list = songListCache = applyResolvedToList(j.songs);
             store.set('yd.songsCache', JSON.stringify(list.slice(0, 40)));
             if (currentApp === 'music') draw();
+            hydrateMissingSongs(list);
           })
           .catch(() => {})
           .finally(() => { songFetching = false; });
@@ -694,13 +755,22 @@ const APPS = {
             };
 
             $('rSend').onclick = async () => {
-              const ytUrl = $('rUrl').value.trim();
-              const vid = parseYtId(ytUrl);
-              const title = $('rTitle').value.trim(), artist = $('rArtist').value.trim(), note = $('rNote').value.trim();
+              let ytUrl = $('rUrl').value.trim();
+              let vid = parseYtId(ytUrl);
+              const title = $('rTitle').value.trim(), note = $('rNote').value.trim();
+              let artist = $('rArtist').value.trim();
               if (!title && !vid) { $('rErr').textContent = '곡명이나 유튜브 링크를 넣어 주세요.'; $('rTitle').focus(); return; }
               if (ytUrl && !vid) { $('rErr').textContent = '올바른 YouTube 링크가 아닌 것 같아요.'; $('rUrl').focus(); return; }
               $('rSend').disabled = true; $('rSend').textContent = vid ? '등록 중…' : '곡 찾는 중…';
               try {
+                if (!vid && title) {
+                  const found = await resolveYtByQuery(title, artist);
+                  if (found && found.videoId) {
+                    vid = found.videoId;
+                    ytUrl = 'https://youtu.be/' + vid;
+                    if (!artist && found.artist) artist = found.artist;
+                  }
+                }
                 const r = await fetch('/api/guestbook', {
                   method: 'POST',
                   headers: { 'content-type': 'application/json' },
@@ -710,7 +780,8 @@ const APPS = {
                 if (!r.ok) throw new Error('server');
                 const res = await r.json().catch(() => ({}));
                 const added = (res && res.song) || { id: 'local-' + Date.now(), title: title || 'YouTube 추천곡', artist, note, videoId: vid, at: new Date().toISOString() };
-                list = songListCache = [added, ...list.filter(x => x.id !== added.id)].slice(0, 40);
+                if (!parseYtId(added.videoId) && vid) added.videoId = vid;
+                list = songListCache = applyResolvedToList([added, ...list.filter(x => x.id !== added.id)].slice(0, 40));
                 store.set('yd.songsCache', JSON.stringify(list));
                 showForm = false;
                 toast('플레이리스트에 바로 올라갔어요! 🎵');
@@ -729,6 +800,7 @@ const APPS = {
 
       musicRedraw = draw;
       draw();
+      hydrateMissingSongs(list);
       fetchSongs(true);
     },
   },
