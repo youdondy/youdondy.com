@@ -24,8 +24,6 @@ Live site: **https://youdondy.com**
 - App icons and illustrations are hand-written inline SVG.
 - Hosted on Cloudflare Pages with a strict Content Security Policy and other security headers (`_headers`).
 
-The serverless API behind the guestbook and song matching (Cloudflare Pages Functions) is kept in a separate private repository, so this repository contains the frontend only.
-
 ## Run it locally
 
 No install needed. Serve the folder with any static file server:
@@ -34,7 +32,7 @@ No install needed. Serve the folder with any static file server:
 python3 -m http.server 8000
 ```
 
-Then open http://localhost:8000. The guestbook and song search need the private API, so those parts won't work locally.
+Then open http://localhost:8000.
 
 ## Note
 
