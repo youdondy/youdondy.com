@@ -22,6 +22,7 @@ Live site: **https://youdondy.com**
 - Games are drawn on `<canvas>` at a low internal resolution for a pixel-art look.
 - Every sound effect and background track is synthesized at runtime with the Web Audio API. There are no audio files.
 - App icons and illustrations are hand-written inline SVG.
+- Korean/English support without touching app code: `i18n.js` translates rendered DOM text, attributes and canvas text at runtime from one dictionary file (`i18n-en.js`), and shrinks canvas text that would overflow.
 - Hosted on Cloudflare Pages with a strict Content Security Policy and other security headers (`_headers`).
 
 ## Run it locally
@@ -34,6 +35,6 @@ python3 -m http.server 8000
 
 Then open http://localhost:8000.
 
-## Note
+## Language
 
-The interface is currently in Korean.
+The site is available in Korean and English. It follows your browser language on the first visit, and you can switch anytime in **Settings → Language**.
