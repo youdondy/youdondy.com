@@ -487,9 +487,11 @@ const APPS = {
         <div class="row"><div>게임 기록 초기화</div><button id="wipe">초기화</button></div>
         <div class="row"><div>문의</div><span class="muted">${EMAIL}</span></div>
         <div class="row"><div>버전</div><span class="muted">1.1</span></div>`;
+      // 예전 index.html이 캐시에 남아 i18n.js 없이 열린 경우에도 설정 앱은 열리게 한다
+      const lang = typeof LANG === 'undefined' ? null : LANG;
       b.querySelectorAll('#langSeg button').forEach(x => {
-        x.classList.toggle('on', x.dataset.l === LANG.get());
-        x.onclick = () => LANG.set(x.dataset.l);
+        x.classList.toggle('on', x.dataset.l === (lang ? lang.get() : 'ko'));
+        x.onclick = () => { if (lang) lang.set(x.dataset.l); };
       });
       const seg = () => { $('fPixel').classList.toggle('on', isPixel()); $('fClean').classList.toggle('on', !isPixel()); };
       $('fPixel').onclick = () => { setPixel(true); seg(); };
