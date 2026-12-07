@@ -467,10 +467,12 @@ const APPS = {
   },
 
   settings: {
-    name: '설정', desc: '글꼴 · 화면 · 잠금', color: '#8e8e93', fg: '#fff',
+    name: '설정', desc: '언어 · 글꼴 · 화면 · 잠금', color: '#8e8e93', fg: '#fff',
     svg: ICONS.settings,
     render(b) {
-      b.innerHTML = `<div class="row"><div>글꼴</div>
+      b.innerHTML = `<div class="row"><div>언어</div>
+          <div class="seg" id="langSeg"><button data-l="ko" class="no-i18n">한국어</button><button data-l="en">English</button></div></div>
+        <div class="row"><div>글꼴</div>
           <div class="seg"><button id="fPixel">픽셀</button><button id="fClean">깔끔</button></div></div>
         <div class="row"><div>화면 모드</div>
           <div class="seg" id="thSeg"><button data-t="auto">자동</button><button data-t="light">라이트</button><button data-t="dark">다크</button></div></div>
@@ -485,6 +487,10 @@ const APPS = {
         <div class="row"><div>게임 기록 초기화</div><button id="wipe">초기화</button></div>
         <div class="row"><div>문의</div><span class="muted">${EMAIL}</span></div>
         <div class="row"><div>버전</div><span class="muted">1.1</span></div>`;
+      b.querySelectorAll('#langSeg button').forEach(x => {
+        x.classList.toggle('on', x.dataset.l === LANG.get());
+        x.onclick = () => LANG.set(x.dataset.l);
+      });
       const seg = () => { $('fPixel').classList.toggle('on', isPixel()); $('fClean').classList.toggle('on', !isPixel()); };
       $('fPixel').onclick = () => { setPixel(true); seg(); };
       $('fClean').onclick = () => { setPixel(false); seg(); };
